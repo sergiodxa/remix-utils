@@ -47,7 +47,7 @@
  *
  * The `preloadRouteAssets` is a combination of both `preloadLinkedAssets` and `preloadModuleAssets` so you can use it to preload all assets for a route, if you use this one you don't need the other two
  *
- * The `preloadLinkedAssets` function will preload any link with `rel: "preload"` added with the Remix's `LinkFunction`, so you can configure assets to preload in your route and send them in the headers automatically. It will additionally preload any linked stylesheet file (with `rel: "stylesheet"`) even if not preloaded so it will load faster.
+ * The `preloadLinkedAssets` function will preload any link with `rel: "preload"` added with the Remix's `LinkFunction`, so you can configure assets to preload in your route and send them in the headers automatically. It will additionally preload any linked stylesheet file (with `rel: "stylesheet"`) even if not preloaded so it will load faster. `type` and `crossOrigin` on the descriptor are copied to the `Link` header. Font preloads always include `crossorigin` (default `anonymous`) so the browser can reuse the response instead of downloading the font twice.
  *
  * The `preloadModuleAssets` function will preload all the JS files Remix adds to the page when hydrating it, Remix already renders a `<link rel="modulepreload">` for each now before the `<script type="module">` used to start the application, this will use Link headers to preload those assets.
  *
@@ -56,7 +56,52 @@
  */
 import type { EntryContext, LinkDescriptor } from "react-router";
 
-type Link = { href: string; as: string };
+type Link = {
+	href: string;
+	as: string;
+	type?: string;
+	crossOrigin?: "anonymous" | "use-credentials";
+};
+
+/**
+ * Browsers always request fonts with CORS. A preload that omits `crossorigin`
+ * is a different request, so the file is downloaded twice.
+ * @see https://html.spec.whatwg.org/multipage/links.html#link-type-preload
+ */
+function crossOriginFor(link: LinkDescriptor, as: string): Link["crossOrigin"] {
+	if (link.crossOrigin === "anonymous" || link.crossOrigin === "use-credentials") {
+		return link.crossOrigin;
+	}
+	if (as === "font") return "anonymous";
+	return undefined;
+}
+
+function toPreloadLink(link: LinkDescriptor): Link | null {
+	if (!("href" in link) || typeof link.href !== "string") return null;
+
+	let as: string | undefined;
+	if ("as" in link && typeof link.as === "string" && link.as.length > 0) {
+		as = link.as;
+	} else if ("rel" in link && link.rel === "stylesheet") {
+		as = "style";
+	}
+	if (!as) return null;
+
+	let type = "type" in link && typeof link.type === "string" && link.type ? link.type : undefined;
+
+	return { href: link.href, as, type, crossOrigin: crossOriginFor(link, as) };
+}
+
+function formatLinkHeader(link: Link) {
+	let header = `<${link.href}>; rel=preload; as=${link.as}`;
+	if (link.type) {
+		// MIME types contain "/" and have to be quoted to be a valid Link parameter.
+		let type = link.type.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+		header += `; type="${type}"`;
+	}
+	if (link.crossOrigin) header += `; crossorigin=${link.crossOrigin}`;
+	return header;
+}
 
 /**
  * Combine `preloadLinkedAssets` and `preloadModuleAssets` into a single
@@ -92,6 +137,9 @@ export function preloadRouteAssets(context: EntryContext, headers: Headers) {
  * Preload the assets linked in the routes matching the current request.
  * This function will preload any `<link rel="preload" />` tag added with
  * `LinksFunction` and any CSS files linked with `<link rel="stylesheet" />`.
+ * `type` and `crossOrigin` from the descriptor are included on the header.
+ * Font preloads (`as: "font"`) always send `crossorigin`, defaulting to
+ * `anonymous` when the descriptor omits it.
  * @param context Remix's EntryContext
  * @param headers The headers object to append the preload links to
  * @example
@@ -133,23 +181,14 @@ export function preloadLinkedAssets(context: EntryContext, headers: Headers) {
 
 			return links;
 		})
-		.map((link) => {
-			if ("as" in link && "href" in link) {
-				return { href: link.href, as: link.as } as Link;
-			}
-			if ("rel" in link && "href" in link && link.rel === "stylesheet")
-				return { href: link.href, as: "style" } as Link;
-			return null;
-		})
-		.filter((link: Link | null): link is Link => {
-			return link !== null && "href" in link;
-		})
+		.map((link) => toPreloadLink(link))
+		.filter((link): link is Link => link !== null)
 		.filter((item, index, list) => {
 			return index === list.findIndex((link) => link.href === item.href);
 		});
 
 	for (let link of links) {
-		headers.append("Link", `<${link.href}>; rel=preload; as=${link.as}`);
+		headers.append("Link", formatLinkHeader(link));
 	}
 }
 
