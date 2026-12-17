@@ -5,13 +5,7 @@
  * > [!NOTE]
  * > This depends on `@sdxc/ip` and `@sdxc/result`.
  *
- * > [!WARNING]
- * > **Breaking change in v11.** `getClientIPAddress` returns an `IP` from `@sdxc/ip`, or `null`. It no longer returns a `string`. Call `ip.toString()` for the canonical text.
- *
- * > [!WARNING]
- * > **Breaking change in v11.** Every single-address header on the request must name the same address. `Forwarded`, `X-Forwarded-For`, and `X-Vercel-Forwarded-For` are read only when none of those headers are present, and only the rightmost entry is used, because that is the address the nearest proxy appended. A conflict, a malformed value, or no usable header returns `null`. A client can make the result `null` by adding a header. It cannot choose a different address. `HTTP-X-Forwarded-For`, `X-Forwarded`, and `Forwarded-For` are no longer read.
- *
- * This function receives a Request or Headers object and returns the client IP your proxy or edge reported.
+ * This function receives a Request or Headers object and returns the client IP your proxy or edge reported, as an `IP` from `@sdxc/ip`, or `null`. Call `ip.toString()` for the canonical text.
  *
  * ```ts
  * import { getClientIPAddress } from "remix-utils/get-client-ip-address";

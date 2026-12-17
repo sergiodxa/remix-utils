@@ -418,7 +418,7 @@
  * export const middleware: Route.MiddlewareFunction[] = [clientIPMiddleware];
  * ```
  *
- * Then read the address in a loader or action. It is an `IP` from `@sdxc/ip`, or `null` when no single address can be trusted. See `getClientIPAddress` for the v11 breaking change: the value is an `IP`, not a `string`, and only the trusted proxy header is used.
+ * Then read the address in a loader or action. It is an `IP` from `@sdxc/ip`, or `null` when no single address can be trusted. The address comes from `getClientIPAddress`.
  *
  * ```ts
  * import { getClientIP } from "~/middleware/client-ip.server";

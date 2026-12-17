@@ -32,7 +32,7 @@
  * }
  * ```
  *
- * The address comes from `getClientIPAddress`. See that function for which headers are trusted, including the v11 change from a `string` to an `IP`.
+ * The address comes from `getClientIPAddress`.
  *
  * @author [Sergio Xalambrí](https://sergiodxa.com)
  * @module Middleware/Client IP
