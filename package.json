@@ -1,96 +1,344 @@
 {
-  "name": "remix-utils",
-  "version": "6.6.0",
-  "license": "MIT",
-  "engines": {
-    "node": ">=14"
-  },
-  "browser": "./browser/index.js",
-  "main": "./build/index.js",
-  "sideEffects": false,
-  "scripts": {
-    "prepare": "npm run build",
-    "build": "npm run build:browser && npm run build:main",
-    "build:browser": "tsc --project tsconfig.json --module ESNext --outDir ./browser",
-    "build:main": "tsc --project tsconfig.json --module CommonJS --outDir ./build",
-    "typecheck": "tsc --project tsconfig.json --noEmit",
-    "lint": "eslint --ext .ts,.tsx src/",
-    "test": "jest --config=config/jest.config.ts --passWithNoTests"
-  },
-  "author": {
-    "name": "Sergio Xalambrí",
-    "url": "https://sergiodxa.com",
-    "email": "hello@sergiodxa.com"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/sergiodxa/remix-utils"
-  },
-  "keywords": [
-    "remix",
-    "remix.run",
-    "react",
-    "utils",
-    "request",
-    "response",
-    "csrf",
-    "redirect-back",
-    "outlet",
-    "client-only",
-    "hydrated",
-    "body parser"
-  ],
-  "peerDependencies": {
-    "@remix-run/react": "^1.10.0",
-    "@remix-run/server-runtime": "^1.10.0",
-    "react": "^16.8.0 || ^17.0.0 || ^18.0.0",
-    "zod": "^3.19.1"
-  },
-  "devDependencies": {
-    "@babel/core": "^7.16.0",
-    "@babel/preset-env": "^7.16.0",
-    "@babel/preset-react": "^7.16.0",
-    "@babel/preset-typescript": "^7.16.0",
-    "@jest/types": "^27.2.5",
-    "@remix-run/node": "^1.10.0",
-    "@remix-run/react": "^1.10.0",
-    "@remix-run/server-runtime": "^1.10.0",
-    "@testing-library/jest-dom": "^5.15.0",
-    "@testing-library/react": "^12.1.2",
-    "@types/react": "^17.0.14",
-    "@types/uuid": "^8.3.3",
-    "@typescript-eslint/eslint-plugin": "^5.3.0",
-    "@typescript-eslint/parser": "^5.3.0",
-    "babel-jest": "^27.3.1",
-    "eslint": "^8.12.0",
-    "eslint-config-prettier": "^8.3.0",
-    "eslint-import-resolver-typescript": "^2.5.0",
-    "eslint-plugin-cypress": "^2.11.3",
-    "eslint-plugin-import": "^2.22.1",
-    "eslint-plugin-jest": "^26.1.3",
-    "eslint-plugin-jest-dom": "^4.0.1",
-    "eslint-plugin-jsx-a11y": "^6.4.1",
-    "eslint-plugin-prettier": "^4.0.0",
-    "eslint-plugin-promise": "^6.0.0",
-    "eslint-plugin-react": "^7.26.1",
-    "eslint-plugin-react-hooks": "^4.2.0",
-    "eslint-plugin-testing-library": "^5.1.0",
-    "eslint-plugin-unicorn": "^41.0.1",
-    "jest": "^27.3.1",
-    "jest-fetch-mock": "^3.0.3",
-    "prettier": "^2.5.1",
-    "react": "^17.0.2",
-    "react-dom": "^17.0.2",
-    "react-router-dom": "6.3.0",
-    "ts-node": "^10.4.0",
-    "typescript": "^4.2.4",
-    "zod": "^3.19.1"
-  },
-  "dependencies": {
-    "intl-parse-accept-language": "^1.0.0",
-    "is-ip": "^3.1.0",
-    "schema-dts": "^1.1.0",
-    "type-fest": "^2.5.2",
-    "uuid": "^8.3.2"
-  }
+	"name": "remix-utils",
+	"version": "10.0.1",
+	"keywords": [
+		"client IP address",
+		"client locale",
+		"client-only",
+		"cors",
+		"csrf",
+		"hydrated",
+		"json hash",
+		"named action",
+		"prefetch",
+		"react",
+		"redirect-back",
+		"remix",
+		"remix.run",
+		"request",
+		"response",
+		"rolling cookie",
+		"safe redirect",
+		"server-only",
+		"typed cookie",
+		"typed session",
+		"utils"
+	],
+	"license": "MIT",
+	"author": {
+		"name": "Sergio Xalambrí",
+		"email": "hello@sergiodxa.com",
+		"url": "https://sergiodxa.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/sergiodxa/remix-utils"
+	},
+	"funding": [
+		"https://github.com/sponsors/sergiodxa"
+	],
+	"files": [
+		"build",
+		"package.json",
+		"README.md"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		"./package.json": "./package.json",
+		"./middleware/basic-auth": {
+			"types": "./build/server/middleware/basic-auth.d.ts",
+			"default": "./build/server/middleware/basic-auth.js"
+		},
+		"./middleware/batcher": {
+			"types": "./build/server/middleware/batcher.d.ts",
+			"default": "./build/server/middleware/batcher.js"
+		},
+		"./middleware/context-storage": {
+			"types": "./build/server/middleware/context-storage.d.ts",
+			"default": "./build/server/middleware/context-storage.js"
+		},
+		"./middleware/cors": {
+			"types": "./build/server/middleware/cors.d.ts",
+			"default": "./build/server/middleware/cors.js"
+		},
+		"./middleware/csrf": {
+			"types": "./build/server/middleware/csrf.d.ts",
+			"default": "./build/server/middleware/csrf.js"
+		},
+		"./middleware/csrf-token": {
+			"types": "./build/server/middleware/csrf-token.d.ts",
+			"default": "./build/server/middleware/csrf-token.js"
+		},
+		"./middleware/honeypot": {
+			"types": "./build/server/middleware/honeypot.d.ts",
+			"default": "./build/server/middleware/honeypot.js"
+		},
+		"./middleware/jwk-auth": {
+			"types": "./build/server/middleware/jwk-auth.d.ts",
+			"default": "./build/server/middleware/jwk-auth.js"
+		},
+		"./middleware/logger": {
+			"types": "./build/server/middleware/logger.d.ts",
+			"default": "./build/server/middleware/logger.js"
+		},
+		"./middleware/request-id": {
+			"types": "./build/server/middleware/request-id.d.ts",
+			"default": "./build/server/middleware/request-id.js"
+		},
+		"./middleware/rolling-cookie": {
+			"types": "./build/server/middleware/rolling-cookie.d.ts",
+			"default": "./build/server/middleware/rolling-cookie.js"
+		},
+		"./middleware/secure-headers": {
+			"types": "./build/server/middleware/secure-headers.d.ts",
+			"default": "./build/server/middleware/secure-headers.js"
+		},
+		"./middleware/server-timing": {
+			"types": "./build/server/middleware/server-timing.d.ts",
+			"default": "./build/server/middleware/server-timing.js"
+		},
+		"./middleware/session": {
+			"types": "./build/server/middleware/session.d.ts",
+			"default": "./build/server/middleware/session.js"
+		},
+		"./middleware/singleton": {
+			"types": "./build/server/middleware/singleton.d.ts",
+			"default": "./build/server/middleware/singleton.js"
+		},
+		"./promise": {
+			"types": "./build/common/promise.d.ts",
+			"default": "./build/common/promise.js"
+		},
+		"./cache-assets": {
+			"types": "./build/client/cache-assets.d.ts",
+			"default": "./build/client/cache-assets.js"
+		},
+		"./cors": {
+			"types": "./build/server/cors.d.ts",
+			"default": "./build/server/cors.js"
+		},
+		"./get-client-ip-address": {
+			"types": "./build/server/get-client-ip-address.d.ts",
+			"default": "./build/server/get-client-ip-address.js"
+		},
+		"./is-prefetch": {
+			"types": "./build/server/is-prefetch.d.ts",
+			"default": "./build/server/is-prefetch.js"
+		},
+		"./json-hash": {
+			"types": "./build/server/json-hash.d.ts",
+			"default": "./build/server/json-hash.js"
+		},
+		"./named-action": {
+			"types": "./build/server/named-action.d.ts",
+			"default": "./build/server/named-action.js"
+		},
+		"./parse-accept-header": {
+			"types": "./build/server/parse-accept-header.d.ts",
+			"default": "./build/server/parse-accept-header.js"
+		},
+		"./preload-route-assets": {
+			"types": "./build/server/preload-route-assets.d.ts",
+			"default": "./build/server/preload-route-assets.js"
+		},
+		"./redirect-back": {
+			"types": "./build/server/redirect-back.d.ts",
+			"default": "./build/server/redirect-back.js"
+		},
+		"./respond-to": {
+			"types": "./build/server/respond-to.d.ts",
+			"default": "./build/server/respond-to.js"
+		},
+		"./responses": {
+			"types": "./build/server/responses.d.ts",
+			"default": "./build/server/responses.js"
+		},
+		"./rolling-cookie": {
+			"types": "./build/server/rolling-cookie.d.ts",
+			"default": "./build/server/rolling-cookie.js"
+		},
+		"./safe-redirect": {
+			"types": "./build/server/safe-redirect.d.ts",
+			"default": "./build/server/safe-redirect.js"
+		},
+		"./typed-cookie": {
+			"types": "./build/server/typed-cookie.d.ts",
+			"default": "./build/server/typed-cookie.js"
+		},
+		"./client-only": {
+			"types": "./build/react/client-only.d.ts",
+			"default": "./build/react/client-only.js"
+		},
+		"./existing-search-params": {
+			"types": "./build/react/existing-search-params.d.ts",
+			"default": "./build/react/existing-search-params.js"
+		},
+		"./external-scripts": {
+			"types": "./build/react/external-scripts.d.ts",
+			"default": "./build/react/external-scripts.js"
+		},
+		"./fetcher-type": {
+			"types": "./build/react/fetcher-type.d.ts",
+			"default": "./build/react/fetcher-type.js"
+		},
+		"./server-only": {
+			"types": "./build/react/server-only.d.ts",
+			"default": "./build/react/server-only.js"
+		},
+		"./use-debounce-fetcher": {
+			"types": "./build/react/use-debounce-fetcher.d.ts",
+			"default": "./build/react/use-debounce-fetcher.js"
+		},
+		"./use-debounce-submit": {
+			"types": "./build/react/use-debounce-submit.d.ts",
+			"default": "./build/react/use-debounce-submit.js"
+		},
+		"./use-delegated-anchors": {
+			"types": "./build/react/use-delegated-anchors.d.ts",
+			"default": "./build/react/use-delegated-anchors.js"
+		},
+		"./use-global-navigation-state": {
+			"types": "./build/react/use-global-navigation-state.d.ts",
+			"default": "./build/react/use-global-navigation-state.js"
+		},
+		"./use-hydrated": {
+			"types": "./build/react/use-hydrated.d.ts",
+			"default": "./build/react/use-hydrated.js"
+		},
+		"./use-should-hydrate": {
+			"types": "./build/react/use-should-hydrate.d.ts",
+			"default": "./build/react/use-should-hydrate.js"
+		},
+		"./sse/server": {
+			"types": "./build/server/event-stream.d.ts",
+			"default": "./build/server/event-stream.js"
+		},
+		"./sse/react": {
+			"types": "./build/react/use-event-source.d.ts",
+			"default": "./build/react/use-event-source.js"
+		},
+		"./locales/server": {
+			"types": "./build/server/get-client-locales.d.ts",
+			"default": "./build/server/get-client-locales.js"
+		},
+		"./locales/react": {
+			"types": "./build/react/use-locales.d.ts",
+			"default": "./build/react/use-locales.js"
+		},
+		"./honeypot/server": {
+			"types": "./build/server/honeypot.d.ts",
+			"default": "./build/server/honeypot.js"
+		},
+		"./honeypot/react": {
+			"types": "./build/react/honeypot.d.ts",
+			"default": "./build/react/honeypot.js"
+		},
+		"./csrf/server": {
+			"types": "./build/server/csrf.d.ts",
+			"default": "./build/server/csrf.js"
+		},
+		"./csrf/react": {
+			"types": "./build/react/authenticity-token.d.ts",
+			"default": "./build/react/authenticity-token.js"
+		},
+		"./sec-fetch": {
+			"types": "./build/server/sec-fetch.d.ts",
+			"default": "./build/server/sec-fetch.js"
+		},
+		"./timers": {
+			"types": "./build/common/timers.d.ts",
+			"default": "./build/common/timers.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc",
+		"build:registry": "shadcn build",
+		"build:docs": "typedoc && shadcn build --output pages/r",
+		"typecheck": "tsc --noEmit",
+		"lint": "oxlint --ignore-path .gitignore --deny-warnings .",
+		"lint:fix": "oxlint --ignore-path .gitignore --deny-warnings --fix .",
+		"format": "oxfmt --check .",
+		"format:fix": "oxfmt .",
+		"quality": "bun run lint && bun run format",
+		"quality:fix": "bun run lint:fix && bun run format:fix",
+		"exports": "bun run ./scripts/exports.ts"
+	},
+	"devDependencies": {
+		"@arethetypeswrong/cli": "^0.18.4",
+		"@edgefirst-dev/batcher": "^1.0.1",
+		"@happy-dom/global-registrator": "^20.8.3",
+		"@sdxc/crypto": "2026.10.21",
+		"@sdxc/jwt": "2026.10.13",
+		"@sdxc/result": "2026.10.13",
+		"@sdxc/server-timing": "2026.10.13",
+		"@standard-schema/spec": "^1.1.0",
+		"@testing-library/jest-dom": "^6.9.1",
+		"@testing-library/react": "^16.3.2",
+		"@testing-library/user-event": "^14.6.1",
+		"@total-typescript/tsconfig": "^1.0.4",
+		"@types/bun": "^1.3.10",
+		"@types/react": "^19.2.14",
+		"intl-parse-accept-language": "^1.0.0",
+		"is-ip": "5.0.1",
+		"msw": "^2.12.10",
+		"oxfmt": "^0.57.0",
+		"oxlint": "^1.72.0",
+		"react": "^19.2.7",
+		"react-dom": "^19.2.7",
+		"react-router": "^8.0.0",
+		"shadcn": "^4.13.0",
+		"ts-node": "^10.9.2",
+		"typedoc": "^0.28.20",
+		"typedoc-plugin-mdn-links": "^5.1.1",
+		"typescript": "^5.9.3",
+		"zod": "^4.3.6"
+	},
+	"peerDependencies": {
+		"@edgefirst-dev/batcher": "^1.0.0",
+		"@sdxc/crypto": "2026.10.21",
+		"@sdxc/jwt": "2026.10.13",
+		"@sdxc/result": "2026.10.13",
+		"@sdxc/server-timing": "2026.10.13",
+		"@standard-schema/spec": "^1.0.0",
+		"intl-parse-accept-language": "^1.0.0",
+		"is-ip": "^5.0.1",
+		"react": ">=19.2.7",
+		"react-router": "^8.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@edgefirst-dev/batcher": {
+			"optional": true
+		},
+		"@sdxc/crypto": {
+			"optional": true
+		},
+		"@sdxc/jwt": {
+			"optional": true
+		},
+		"@sdxc/result": {
+			"optional": true
+		},
+		"@sdxc/server-timing": {
+			"optional": true
+		},
+		"@standard-schema/spec": {
+			"optional": true
+		},
+		"react-router": {
+			"optional": true
+		},
+		"intl-parse-accept-language": {
+			"optional": true
+		},
+		"is-ip": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=22.22.0"
+	}
 }

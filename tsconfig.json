@@ -1,14 +1,11 @@
 {
-  "compilerOptions": {
-    "lib": ["DOM", "DOM.Iterable", "ES2019"],
-    "esModuleInterop": true,
-    "moduleResolution": "Node",
-    "target": "ES2019",
-    "strict": true,
-    "skipLibCheck": true,
-    "declaration": true,
-    "jsx": "react-jsx"
-  },
-  "exclude": ["node_modules"],
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+	/* Change to `@total-typescript/tsconfig/tsc/dom/library` for DOM usage */
+	"extends": "@total-typescript/tsconfig/tsc/dom/library",
+	"include": ["src/**/*"],
+	"exclude": ["src/**/*.test.*"],
+	"compilerOptions": {
+		"outDir": "./build",
+		"types": ["@types/bun"],
+		"jsx": "react-jsx"
+	}
 }

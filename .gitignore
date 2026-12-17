@@ -1,7 +1,7 @@
-*.log
-.DS_Store
-node_modules
-
-/browser
 /build
 /coverage
+/pages
+/node_modules
+
+*.log
+.DS_Store
