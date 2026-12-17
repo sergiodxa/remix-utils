@@ -980,48 +980,56 @@ The `useShouldHydrate` hook will detect `hydrate` as a function and call it usin
 > [!NOTE]
 > This depends on `@sdxc/ip` and `@sdxc/result`.
 
-This function receives a Request or Headers objects and will try to get the IP address of the client (the user) who originated the request.
+> [!WARNING]
+> **Breaking change in v11.** `getClientIPAddress` returns an `IP` from `@sdxc/ip`, or `null`. It no longer returns a `string`. Call `ip.toString()` for the canonical text (`203.0.113.42`, `2001:db8::1`).
+
+> [!WARNING]
+> **Breaking change in v11.** Every single-address header on the request must name the same address. `Forwarded`, `X-Forwarded-For`, and `X-Vercel-Forwarded-For` are read only when none of those headers are present, and only the rightmost entry is used, because that is the address the nearest proxy appended. A conflict, a malformed value, or no usable header returns `null`. A client can make the result `null` by adding a header. It cannot choose a different address. `HTTP-X-Forwarded-For`, `X-Forwarded`, and `Forwarded-For` are no longer read.
+
+This function receives a Request or Headers object and returns the client IP your proxy or edge reported.
 
 ```ts
 import { getClientIPAddress } from "remix-utils/get-client-ip-address";
 
 export async function loader({ request }: Route.LoaderArgs) {
-	// using the request
-	let ipAddress = getClientIPAddress(request);
-	// or using the headers
-	let ipAddress = getClientIPAddress(request.headers);
+	let ip = getClientIPAddress(request); // IP | null
+	let address = ip?.toString() ?? null;
 }
 ```
 
-If it can't find he IP address the return value will be `null`. Remember to check if it was able to find it before using it.
+On Cloudflare Workers, a request whose runtime set `cf` is answered only from `CF-Connecting-IP`.
 
-The function uses the following list of headers, in order of preference:
+Single-address headers, which must all agree:
 
-- X-Client-IP
-- X-Forwarded-For
-- HTTP-X-Forwarded-For
-- Fly-Client-IP
 - CF-Connecting-IP
-- Fastly-Client-Ip
-- True-Client-Ip
-- X-Real-IP
-- X-Cluster-Client-IP
-- X-Forwarded
-- Forwarded-For
-- Forwarded
+- Fly-Client-IP
+- Fastly-Client-IP
+- True-Client-IP
+- X-Azure-ClientIP
 - DO-Connecting-IP
-- oxygen-buyer-ip
+- Oxygen-Buyer-IP
+- X-Nf-Client-Connection-IP
+- X-AppEngine-User-IP
+- CloudFront-Viewer-Address
+- X-Envoy-External-Address
+- X-Real-IP
+- X-Client-IP
+- X-Cluster-Client-IP
 
-When a header is found that contains a valid IP address, it will return without checking the other headers.
+`CloudFront-Viewer-Address` always ends in the viewer's port, including after an unbracketed IPv6 address, so that port is removed. An address without a port is rejected.
 
-`Forwarded` is read per [RFC 7239](https://datatracker.ietf.org/doc/html/rfc7239#section-4). The value is split on commas first, then on semicolons, and `for` is matched without regard to case. Quotes, IPv6 brackets, and a trailing port are removed before the address is checked. `unknown` and obfuscated identifiers (tokens that start with `_`) are skipped. A quote opened in one element cannot swallow the next one.
+Forwarded lists, read from the right when no single-address header is present:
 
-Every candidate is parsed with `@sdxc/ip` and returned in canonical form. A leading-zero IPv4 address, a zone identifier, or any other value that is not exactly one address is rejected.
+- Forwarded
+- X-Forwarded-For
+- X-Vercel-Forwarded-For
 
-On Cloudflare Workers, a `Request` whose runtime set `cf` is answered only from `CF-Connecting-IP`. Other headers on that request are ignored.
+`Forwarded` follows [RFC 7239](https://datatracker.ietf.org/doc/html/rfc7239#section-4). `for` is case-insensitive, quotes and IPv6 brackets are removed, and a trailing port is dropped. `unknown` and obfuscated identifiers are not addresses. The list is split on every comma, so a quote opened in one element cannot swallow the next.
+
+Addresses are parsed with `@sdxc/ip`. Leading-zero IPv4, zone identifiers, and anything that is not exactly one address are rejected. The `IP` prints as canonical text, so one address has one spelling.
 
 > [!WARNING]
-> On local development the function is most likely to return `null`. This is because the browser doesn't send any of the above headers, if you want to simulate those headers you will need to either add it to the request Remix receives in your HTTP server or run a reverse proxy like NGINX that can add them for you.
+> Headers are trustworthy only behind a proxy that sets them and strips the ones the client sent. On a server exposed directly to the internet, treat the result as a hint. On local development the function is most likely to return `null`, because the browser does not send these headers.
 
 ### getClientLocales
 
@@ -2491,6 +2499,41 @@ export async function loader(_: Route.LoaderArgs) {
 		return await getData();
 	});
 	// ...
+}
+```
+
+#### Client IP Middleware
+
+> [!NOTE]
+> Install using `bunx shadcn@latest add @remix-utils/middleware-client-ip`.
+
+> [!NOTE]
+> This depends on `@sdxc/ip`, `@sdxc/result`, and React Router.
+
+The client IP middleware reads the address your proxy or edge reported and stores the `IP` in the router context.
+
+```ts
+import { createClientIPMiddleware } from "remix-utils/middleware/client-ip";
+
+export const [clientIPMiddleware, getClientIP] = createClientIPMiddleware();
+```
+
+To use it, add it to the `middleware` array in your `app/root.tsx` file.
+
+```ts
+import { clientIPMiddleware } from "~/middleware/client-ip.server";
+
+export const middleware: Route.MiddlewareFunction[] = [clientIPMiddleware];
+```
+
+Then read the address in a loader or action. It is an `IP` from `@sdxc/ip`, or `null` when no single address can be trusted. See `getClientIPAddress` for the v11 breaking change: the value is an `IP`, not a `string`, and only the trusted proxy header is used.
+
+```ts
+import { getClientIP } from "~/middleware/client-ip.server";
+
+export async function loader({ context }: Route.LoaderArgs) {
+	let ip = getClientIP(context);
+	return { ip: ip?.toString() ?? null };
 }
 ```
 

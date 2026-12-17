@@ -352,6 +352,40 @@
  *
  *
  * > [!NOTE]
+ * > Install using `bunx shadcn@latest add @remix-utils/middleware-client-ip`.
+ *
+ * > [!NOTE]
+ * > This depends on `@sdxc/ip`, `@sdxc/result`, and React Router.
+ *
+ * The client IP middleware reads the address your proxy or edge reported and stores the `IP` in the router context.
+ *
+ * ```ts
+ * import { createClientIPMiddleware } from "remix-utils/middleware/client-ip";
+ *
+ * export const [clientIPMiddleware, getClientIP] = createClientIPMiddleware();
+ * ```
+ *
+ * To use it, add it to the `middleware` array in your `app/root.tsx` file.
+ *
+ * ```ts
+ * import { clientIPMiddleware } from "~/middleware/client-ip.server";
+ *
+ * export const middleware: Route.MiddlewareFunction[] = [clientIPMiddleware];
+ * ```
+ *
+ * Then read the address in a loader or action. It is an `IP` from `@sdxc/ip`, or `null` when no single address can be trusted. See `getClientIPAddress` for the v11 breaking change: the value is an `IP`, not a `string`, and only the trusted proxy header is used.
+ *
+ * ```ts
+ * import { getClientIP } from "~/middleware/client-ip.server";
+ *
+ * export async function loader({ context }: Route.LoaderArgs) {
+ * 	let ip = getClientIP(context);
+ * 	return { ip: ip?.toString() ?? null };
+ * }
+ * ```
+ *
+ *
+ * > [!NOTE]
  * > Install using `bunx shadcn@latest add @remix-utils/middleware-request-id`.
  *
  * The Request ID middleware generates a unique ID for each request and stores it in the Router context, this can be useful to log the request and response information and correlate them.

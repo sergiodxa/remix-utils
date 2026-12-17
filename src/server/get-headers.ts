@@ -5,48 +5,24 @@
  * > [!NOTE]
  * > This depends on `@sdxc/ip` and `@sdxc/result`.
  *
- * This function receives a Request or Headers objects and will try to get the IP address of the client (the user) who originated the request.
+ * > [!WARNING]
+ * > **Breaking change in v11.** `getClientIPAddress` returns an `IP` from `@sdxc/ip`, or `null`. It no longer returns a `string`. Call `ip.toString()` for the canonical text. Every single-address header must agree, forwarded lists are read from the right, and a conflict or malformed value returns `null`. `HTTP-X-Forwarded-For`, `X-Forwarded`, and `Forwarded-For` are no longer read.
+ *
+ * This function receives a Request or Headers object and returns the client IP your proxy or edge reported.
  *
  * ```ts
  * import { getClientIPAddress } from "remix-utils/get-client-ip-address";
  *
  * export async function loader({ request }: Route.LoaderArgs) {
- * 	// using the request
- * 	let ipAddress = getClientIPAddress(request);
- * 	// or using the headers
- * 	let ipAddress = getClientIPAddress(request.headers);
+ * 	let ip = getClientIPAddress(request); // IP | null
+ * 	let address = ip?.toString() ?? null;
  * }
  * ```
  *
- * If it can't find he IP address the return value will be `null`. Remember to check if it was able to find it before using it.
- *
- * The function uses the following list of headers, in order of preference:
- *
- * - X-Client-IP
- * - X-Forwarded-For
- * - HTTP-X-Forwarded-For
- * - Fly-Client-IP
- * - CF-Connecting-IP
- * - Fastly-Client-Ip
- * - True-Client-Ip
- * - X-Real-IP
- * - X-Cluster-Client-IP
- * - X-Forwarded
- * - Forwarded-For
- * - Forwarded
- * - DO-Connecting-IP
- * - oxygen-buyer-ip
- *
- * When a header is found that contains a valid IP address, it will return without checking the other headers.
- *
- * `Forwarded` is read per [RFC 7239](https://datatracker.ietf.org/doc/html/rfc7239#section-4). The value is split on commas first, then on semicolons, and `for` is matched without regard to case. Quotes, IPv6 brackets, and a trailing port are removed before the address is checked. `unknown` and obfuscated identifiers (tokens that start with `_`) are skipped. A quote opened in one element cannot swallow the next one.
- *
- * Every candidate is parsed with `@sdxc/ip` and returned in canonical form. A leading-zero IPv4 address, a zone identifier, or any other value that is not exactly one address is rejected.
- *
- * On Cloudflare Workers, a `Request` whose runtime set `cf` is answered only from `CF-Connecting-IP`. Other headers on that request are ignored.
+ * On Cloudflare Workers, a request whose runtime set `cf` is answered only from `CF-Connecting-IP`.
  *
  * > [!WARNING]
- * > On local development the function is most likely to return `null`. This is because the browser doesn't send any of the above headers, if you want to simulate those headers you will need to either add it to the request Remix receives in your HTTP server or run a reverse proxy like NGINX that can add them for you.
+ * > Headers are trustworthy only behind a proxy that sets them. On local development the function is most likely to return `null`, because the browser does not send these headers.
  *
  * ---
  *

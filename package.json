@@ -54,6 +54,10 @@
 			"types": "./build/server/middleware/batcher.d.ts",
 			"default": "./build/server/middleware/batcher.js"
 		},
+		"./middleware/client-ip": {
+			"types": "./build/server/middleware/client-ip.d.ts",
+			"default": "./build/server/middleware/client-ip.js"
+		},
 		"./middleware/context-storage": {
 			"types": "./build/server/middleware/context-storage.d.ts",
 			"default": "./build/server/middleware/context-storage.js"
