@@ -12,13 +12,19 @@
  *
  * export async function loader({ request }: Route.LoaderArgs) {
  * 	return eventStream(request.signal, function setup(send) {
+ * 		let controller = new AbortController();
+ *
  * 		async function run() {
- * 			for await (let _ of interval(1000, { signal: request.signal })) {
+ * 			for await (let _ of interval(1000, {
+ * 				signal: AbortSignal.any([controller.signal, request.signal]),
+ * 			})) {
  * 				send({ event: "time", data: new Date().toISOString() });
  * 			}
  * 		}
  *
  * 		run();
+ *
+ * 		return () => controller.abort(); // Cleanup function
  * 	});
  * }
  * ```

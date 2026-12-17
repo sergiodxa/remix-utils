@@ -7,7 +7,7 @@
  * There are two main ways to use the `cors` function.
  *
  * 1. Use it on each loader/action where you want to enable it.
- * 2. Use it globally on entry.server handleRequest and handleDataRequest export.
+ * 2. Apply it globally with [`corsMiddleware`](#cors-middleware) in `app/root.tsx`. That covers every route and every response, including responses thrown from loaders and actions.
  *
  * If you want to use it on every loader/action, you can do it like this:
  *
@@ -45,63 +45,28 @@
  * }
  * ```
  *
- * If you want to setup it globally once, you can do it like this in `entry.server`
+ * To apply CORS on every route, create a middleware and export it from a server module:
  *
- * ```tsx
- * import { cors } from "remix-utils/cors";
+ * ```ts
+ * import { createCorsMiddleware } from "remix-utils/middleware/cors";
  *
- * const ABORT_DELAY = 5000;
- *
- * export default function handleRequest(
- * 	request: Request,
- * 	responseStatusCode: number,
- * 	responseHeaders: Headers,
- * 	remixContext: EntryContext,
- * ) {
- * 	let callbackName = isbot(request.headers.get("user-agent")) ? "onAllReady" : "onShellReady";
- *
- * 	return new Promise((resolve, reject) => {
- * 		let didError = false;
- *
- * 		let { pipe, abort } = renderToPipeableStream(
- * 			<RemixServer context={remixContext} url={request.url} />,
- * 			{
- * 				[callbackName]: () => {
- * 					let body = new PassThrough();
- *
- * 					responseHeaders.set("Content-Type", "text/html");
- *
- * 					cors(
- * 						request,
- * 						new Response(body, {
- * 							headers: responseHeaders,
- * 							status: didError ? 500 : responseStatusCode,
- * 						}),
- * 					).then((response) => {
- * 						resolve(response);
- * 					});
- *
- * 					pipe(body);
- * 				},
- * 				onShellError: (err: unknown) => {
- * 					reject(err);
- * 				},
- * 				onError: (error: unknown) => {
- * 					didError = true;
- *
- * 					console.error(error);
- * 				},
- * 			},
- * 		);
- *
- * 		setTimeout(abort, ABORT_DELAY);
- * 	});
- * }
- *
- * export let handleDataRequest: HandleDataRequestFunction = async (response, { request }) => {
- * 	return await cors(request, response);
- * };
+ * export const [corsMiddleware] = createCorsMiddleware();
  * ```
+ *
+ * Then add it to the `middleware` array in `app/root.tsx`:
+ *
+ * ```ts
+ * import { corsMiddleware } from "~/middleware/cors.server";
+ *
+ * export const middleware: Route.MiddlewareFunction[] = [corsMiddleware];
+ * ```
+ *
+ * `corsMiddleware` runs for every request on the routes where it is mounted. Mounted from the root route, it sets CORS headers on responses returned by loaders and actions and on responses those functions throw.
+ *
+ * > [!IMPORTANT]
+ * > `entry.server` only covers document requests and does not handle responses thrown from loaders or actions. `handleRequest` runs for document renders only. `handleDataRequest` only sees single-fetch `.data` requests, and resource routes never pass through either function. A `Response` thrown from a loader or action (for example `throw new Response(...)` or `throw redirect(...)`) is sent without the headers `cors` would add. Use `corsMiddleware` in `app/root.tsx` to apply CORS to every route and every response.
+ *
+ * See [CORS Middleware](#cors-middleware) to customize `origin`, `methods`, and the other options.
  *
  *
  * Additionally, the `cors` function accepts a `options` object as a third optional argument. These are the options.
@@ -303,6 +268,10 @@ export class CORS {
  * @param options Optional configuration for CORS
  * @returns The same Response object mutated
  *
+ * Calling `cors` from `entry.server` only covers document requests. It does
+ * not handle responses thrown from loaders or actions. To apply CORS to every
+ * route and every response, use `createCorsMiddleware` in `app/root.tsx`.
+ *
  * @example
  * // Create a response, then setup CORS for it
  * export async function loader({ request }: Route.LoaderArgs) {
@@ -316,14 +285,6 @@ export class CORS {
  *   let data = await getData(request);
  *   return await cors(request, json<LoaderData>(data));
  * }
- * @example
- * // Setup for any data request
- * export let handleDataRequest: HandleDataRequestFunction = async (
- *   response,
- *   { request }
- * ) => {
- *   return await cors(request, response);
- * };
  * @example
  * // Pass a configuration object to setup CORS
  * export async function loader({ request }: Route.LoaderArgs) {

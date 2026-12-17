@@ -206,7 +206,7 @@
  *
  * export async function loader() {
  * 	// more code here
- * 	return json({ honeypotInputProps: honeypot.getInputProps() });
+ * 	return json({ honeypotInputProps: await honeypot.getInputProps() });
  * }
  * ```
  *
@@ -254,7 +254,7 @@
  * export async function action({ request }) {
  * 	let formData = await request.formData();
  * 	try {
- * 		honeypot.check(formData);
+ * 		await honeypot.check(formData);
  * 	} catch (error) {
  * 		if (error instanceof SpamError) {
  * 			// handle spam requests here
