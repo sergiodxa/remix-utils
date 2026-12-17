@@ -2,6 +2,11 @@ import { describe, expect, test } from "bun:test";
 import type { EntryContext, LinkDescriptor } from "react-router";
 import { preloadLinkedAssets, preloadRouteAssets } from "./preload-route-assets.js";
 
+/** `LinkDescriptor` does not declare `fetchPriority` yet. Route `links()` can still set it. */
+type LinkedAsset = LinkDescriptor & {
+	fetchPriority?: "high" | "low" | "auto";
+};
+
 let context: EntryContext = {
 	isSpaMode: false,
 	manifest: {
@@ -129,8 +134,8 @@ describe(preloadRouteAssets, () => {
 
 describe(preloadLinkedAssets, () => {
 	function contextWithLinks(
-		links: LinkDescriptor[],
-		options?: { css?: string[]; extraLinks?: LinkDescriptor[] },
+		links: LinkedAsset[],
+		options?: { css?: string[]; extraLinks?: LinkedAsset[] },
 	): EntryContext {
 		let root = context.manifest.routes.root;
 		let index = context.manifest.routes["routes/index"];
@@ -166,15 +171,15 @@ describe(preloadLinkedAssets, () => {
 	}
 
 	function linkHeader(
-		links: LinkDescriptor[],
-		options?: { css?: string[]; extraLinks?: LinkDescriptor[] },
+		links: LinkedAsset[],
+		options?: { css?: string[]; extraLinks?: LinkedAsset[] },
 	) {
 		let headers = new Headers();
 		preloadLinkedAssets(contextWithLinks(links, options), headers);
 		return headers.get("link");
 	}
 
-	let cases: { name: string; link: LinkDescriptor; header: string }[] = [
+	let cases: { name: string; link: LinkedAsset; header: string }[] = [
 		{
 			name: "defaults crossorigin to anonymous for font preloads",
 			link: { rel: "preload", href: "/fonts/inter.woff2", as: "font" },
@@ -271,6 +276,33 @@ describe(preloadLinkedAssets, () => {
 			link: { rel: "stylesheet", href: "/app.css" },
 			header: "</app.css>; rel=preload; as=style",
 		},
+		{
+			name: "includes fetchpriority=high on preloaded links",
+			link: { rel: "preload", href: "/hero.avif", as: "image", fetchPriority: "high" },
+			header: "</hero.avif>; rel=preload; as=image; fetchpriority=high",
+		},
+		{
+			name: "includes fetchpriority=low on preloaded links",
+			link: {
+				rel: "preload",
+				href: "/fonts/inter.woff2",
+				as: "font",
+				type: "font/woff2",
+				fetchPriority: "low",
+			},
+			header:
+				'</fonts/inter.woff2>; rel=preload; as=font; type="font/woff2"; crossorigin=anonymous; fetchpriority=low',
+		},
+		{
+			name: "includes fetchpriority=auto on preloaded links",
+			link: { rel: "stylesheet", href: "/app.css", fetchPriority: "auto" },
+			header: "</app.css>; rel=preload; as=style; fetchpriority=auto",
+		},
+		{
+			name: "omits fetchpriority when the descriptor does not set it",
+			link: { rel: "preload", href: "/hero.avif", as: "image" },
+			header: "</hero.avif>; rel=preload; as=image",
+		},
 	];
 
 	for (let { name, link, header } of cases) {
@@ -278,6 +310,12 @@ describe(preloadLinkedAssets, () => {
 			expect(linkHeader([link])).toBe(header);
 		});
 	}
+
+	test("omits fetchpriority when the value is not high, low, or auto", () => {
+		let link: LinkedAsset = { rel: "preload", href: "/hero.avif", as: "image" };
+		Object.assign(link, { fetchPriority: "highest" });
+		expect(linkHeader([link])).toBe("</hero.avif>; rel=preload; as=image");
+	});
 
 	test("ignores links that are not preloads or stylesheets", () => {
 		expect(

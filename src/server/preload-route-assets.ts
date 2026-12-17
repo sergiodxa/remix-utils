@@ -47,7 +47,7 @@
  *
  * The `preloadRouteAssets` is a combination of both `preloadLinkedAssets` and `preloadModuleAssets` so you can use it to preload all assets for a route, if you use this one you don't need the other two
  *
- * The `preloadLinkedAssets` function will preload any link with `rel: "preload"` added with the Remix's `LinkFunction`, so you can configure assets to preload in your route and send them in the headers automatically. It will additionally preload any linked stylesheet file (with `rel: "stylesheet"`) even if not preloaded so it will load faster. `type` and `crossOrigin` on the descriptor are copied to the `Link` header. Font preloads always include `crossorigin` (default `anonymous`) so the browser can reuse the response instead of downloading the font twice.
+ * The `preloadLinkedAssets` function will preload any link with `rel: "preload"` added with the Remix's `LinkFunction`, so you can configure assets to preload in your route and send them in the headers automatically. It will additionally preload any linked stylesheet file (with `rel: "stylesheet"`) even if not preloaded so it will load faster. `type`, `crossOrigin`, and `fetchPriority` (`"high"`, `"low"`, or `"auto"`) on the descriptor are copied to the `Link` header. `fetchPriority` is serialized as the `fetchpriority` parameter and omitted when unset. React Router's `LinkDescriptor` does not declare `fetchPriority` yet; the property is still read at runtime, so widen the link type if TypeScript reports an excess property. Font preloads always include `crossorigin` (default `anonymous`) so the browser can reuse the response instead of downloading the font twice.
  *
  * The `preloadModuleAssets` function will preload all the JS files Remix adds to the page when hydrating it, Remix already renders a `<link rel="modulepreload">` for each now before the `<script type="module">` used to start the application, this will use Link headers to preload those assets.
  *
@@ -56,11 +56,16 @@
  */
 import type { EntryContext, LinkDescriptor } from "react-router";
 
+/** Fetch priority keywords from the HTML fetch priority attribute. */
+type FetchPriority = "high" | "low" | "auto";
+
 type Link = {
 	href: string;
 	as: string;
 	type?: string;
 	crossOrigin?: "anonymous" | "use-credentials";
+	/** IDL name. Serialized on the Link header as `fetchpriority`. */
+	fetchPriority?: FetchPriority;
 };
 
 /**
@@ -73,6 +78,20 @@ function crossOriginFor(link: LinkDescriptor, as: string): Link["crossOrigin"] {
 		return link.crossOrigin;
 	}
 	if (as === "font") return "anonymous";
+	return undefined;
+}
+
+/**
+ * Descriptors use the IDL name `fetchPriority`. The HTTP `Link` parameter is
+ * `fetchpriority`. React Router's `LinkDescriptor` does not declare the
+ * property yet, so this reads it structurally and keeps only `high`, `low`,
+ * and `auto`. Any other value is dropped, matching the attribute's invalid
+ * value default of omitting the hint.
+ * @see https://html.spec.whatwg.org/multipage/semantics.html#attr-link-fetchpriority
+ */
+function fetchPriorityFor(link: LinkDescriptor): FetchPriority | undefined {
+	let value = (link as { fetchPriority?: unknown }).fetchPriority;
+	if (value === "high" || value === "low" || value === "auto") return value;
 	return undefined;
 }
 
@@ -89,7 +108,13 @@ function toPreloadLink(link: LinkDescriptor): Link | null {
 
 	let type = "type" in link && typeof link.type === "string" && link.type ? link.type : undefined;
 
-	return { href: link.href, as, type, crossOrigin: crossOriginFor(link, as) };
+	return {
+		href: link.href,
+		as,
+		type,
+		crossOrigin: crossOriginFor(link, as),
+		fetchPriority: fetchPriorityFor(link),
+	};
 }
 
 function formatLinkHeader(link: Link) {
@@ -100,6 +125,8 @@ function formatLinkHeader(link: Link) {
 		header += `; type="${type}"`;
 	}
 	if (link.crossOrigin) header += `; crossorigin=${link.crossOrigin}`;
+	// `high`, `low`, and `auto` are tokens, so the parameter stays unquoted.
+	if (link.fetchPriority) header += `; fetchpriority=${link.fetchPriority}`;
 	return header;
 }
 
@@ -137,9 +164,10 @@ export function preloadRouteAssets(context: EntryContext, headers: Headers) {
  * Preload the assets linked in the routes matching the current request.
  * This function will preload any `<link rel="preload" />` tag added with
  * `LinksFunction` and any CSS files linked with `<link rel="stylesheet" />`.
- * `type` and `crossOrigin` from the descriptor are included on the header.
- * Font preloads (`as: "font"`) always send `crossorigin`, defaulting to
- * `anonymous` when the descriptor omits it.
+ * `type`, `crossOrigin`, and `fetchPriority` from the descriptor are included
+ * on the header. `fetchPriority` is serialized as `fetchpriority` and omitted
+ * when unset. Font preloads (`as: "font"`) always send `crossorigin`,
+ * defaulting to `anonymous` when the descriptor omits it.
  * @param context Remix's EntryContext
  * @param headers The headers object to append the preload links to
  * @example
