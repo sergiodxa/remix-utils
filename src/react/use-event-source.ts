@@ -57,7 +57,9 @@
  *
  * For Server-Sent Events to work, your server must support HTTP streaming. If you don't get SSE to work check if your deployment platform has support for it.
  *
- * Because SSE count towards the limit of HTTP connections per domain, the `useEventSource` hook keeps a global map of connections based on the provided URL and options. As long as they are the same, the hook will open a single SSE connection and share it between instances of the hook.
+ * Because SSE count towards the limit of HTTP connections per domain, the `useEventSource` hook keeps a global map of connections based on the URL and `withCredentials`. As long as they are the same, the hook will open a single SSE connection and share it between instances of the hook. Creating a new `URL` with the same href does not open another connection.
+ *
+ * Set `withCredentials` to `true` to include cookies on a cross-origin stream. Omit it to leave the browser default unchanged.
  *
  * Once there are no more instances of the hook re-using a connection, it will be closed and removed from the map.
  *
@@ -80,8 +82,20 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
 export interface EventSourceOptions {
-	init?: EventSourceInit;
+	/**
+	 * Include cookies on a cross-origin request.
+	 * Omit this to leave the `EventSource` default unchanged.
+	 */
+	withCredentials?: boolean;
+	/**
+	 * Server-sent event name to subscribe to.
+	 * @default "message"
+	 */
 	event?: string;
+	/**
+	 * Open the connection while this is `true`.
+	 * @default true
+	 */
 	enabled?: boolean;
 }
 
@@ -96,26 +110,31 @@ export const EventSourceProvider = context.Provider;
 /**
  * Subscribe to an event source and return the latest event.
  * @param url The URL of the event source to connect to
- * @param options The options to pass to the EventSource constructor
+ * @param options The event name, `withCredentials` flag, and whether the subscription is enabled
  * @returns The last event received from the server
  */
 export function useEventSource(
 	url: string | URL,
-	{ event = "message", init, enabled = true }: EventSourceOptions = {},
+	{ event = "message", withCredentials, enabled = true }: EventSourceOptions = {},
 ) {
 	let map = useContext(context);
 	let [data, setData] = useState<string | null>(null);
+	// Stringify during render so a new URL instance with the same href does not reconnect.
+	let urlString = url.toString();
 
 	useEffect(() => {
 		if (!enabled) {
 			return undefined;
 		}
 
-		let key = [url.toString(), init?.withCredentials].join("::");
+		let key = [urlString, withCredentials].join("::");
 
 		let value = map.get(key) ?? {
 			count: 0,
-			source: new EventSource(url, init),
+			source: new EventSource(
+				urlString,
+				withCredentials !== undefined ? { withCredentials } : undefined,
+			),
 		};
 
 		++value.count;
@@ -124,7 +143,7 @@ export function useEventSource(
 
 		value.source.addEventListener(event, handler);
 
-		// rest data if dependencies change
+		// reset data if dependencies change
 		setData(null);
 
 		function handler(event: MessageEvent) {
@@ -139,7 +158,7 @@ export function useEventSource(
 				map.delete(key);
 			}
 		};
-	}, [url, event, init, map, enabled]);
+	}, [urlString, event, withCredentials, map, enabled]);
 
 	return data;
 }
