@@ -437,28 +437,6 @@
 			"registryDependencies": ["use-hydrated"]
 		},
 		{
-			"name": "use-debounce-fetcher",
-			"type": "registry:hook",
-			"files": [
-				{
-					"path": "src/react/use-debounce-fetcher.ts",
-					"type": "registry:hook"
-				}
-			],
-			"dependencies": ["react", "react-router"]
-		},
-		{
-			"name": "use-debounce-submit",
-			"type": "registry:hook",
-			"files": [
-				{
-					"path": "src/react/use-debounce-submit.ts",
-					"type": "registry:hook"
-				}
-			],
-			"dependencies": ["react", "react-router"]
-		},
-		{
 			"name": "use-delegated-anchors",
 			"type": "registry:hook",
 			"files": [

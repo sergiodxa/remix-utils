@@ -186,14 +186,6 @@
 			"types": "./build/react/server-only.d.ts",
 			"default": "./build/react/server-only.js"
 		},
-		"./use-debounce-fetcher": {
-			"types": "./build/react/use-debounce-fetcher.d.ts",
-			"default": "./build/react/use-debounce-fetcher.js"
-		},
-		"./use-debounce-submit": {
-			"types": "./build/react/use-debounce-submit.d.ts",
-			"default": "./build/react/use-debounce-submit.js"
-		},
 		"./use-delegated-anchors": {
 			"types": "./build/react/use-delegated-anchors.d.ts",
 			"default": "./build/react/use-delegated-anchors.js"
