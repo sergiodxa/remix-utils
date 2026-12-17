@@ -198,6 +198,10 @@
 			"types": "./build/react/use-global-navigation-state.d.ts",
 			"default": "./build/react/use-global-navigation-state.js"
 		},
+		"./use-handle": {
+			"types": "./build/react/use-handle.d.ts",
+			"default": "./build/react/use-handle.js"
+		},
 		"./use-hydrated": {
 			"types": "./build/react/use-hydrated.d.ts",
 			"default": "./build/react/use-hydrated.js"
