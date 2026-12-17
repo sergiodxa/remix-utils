@@ -888,6 +888,65 @@
  *
  * The options let's you configure the headers key values. [More info here](https://hono.dev/docs/middleware/builtin/secure-headers#supported-options).
  *
+ * ##### CSP nonce
+ *
+ * Put `NONCE` in a `contentSecurityPolicy` or `contentSecurityPolicyReportOnly` source list to allow scripts or styles with a per-request nonce. On each request the middleware generates a nonce, replaces every `NONCE` with `'nonce-<value>'` in the CSP header, and stores the raw value in the Router context.
+ *
+ * The default nonce is 16 bytes from `crypto.getRandomValues`, encoded as base64. Every directive that includes `NONCE` during that request receives the same value, including both the enforcing and report-only policies.
+ *
+ * ```ts
+ * import { createSecureHeadersMiddleware, NONCE } from "remix-utils/middleware/secure-headers";
+ *
+ * export const [secureHeadersMiddleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+ * 	contentSecurityPolicy: {
+ * 		defaultSrc: ["'self'"],
+ * 		scriptSrc: [NONCE, "'strict-dynamic'"],
+ * 		styleSrc: ["'self'", NONCE],
+ * 	},
+ * });
+ * ```
+ *
+ * Register `secureHeadersMiddleware` in `app/root.tsx` as shown above. Read the nonce in a loader and pass it through to the document.
+ *
+ * ```ts
+ * import { getSecureHeadersNonce } from "~/middleware/secure-headers.server";
+ *
+ * export async function loader({ context }: Route.LoaderArgs) {
+ * 	let nonce = getSecureHeadersNonce(context);
+ * 	return { nonce };
+ * }
+ * ```
+ *
+ * ```tsx
+ * export default function Root({ loaderData }: Route.ComponentProps) {
+ * 	return (
+ * 		<html>
+ * 			<head>
+ * 				<script nonce={loaderData.nonce} src="/app.js" />
+ * 			</head>
+ * 			<body>
+ * 				<Outlet />
+ * 			</body>
+ * 		</html>
+ * 	);
+ * }
+ * ```
+ *
+ * `getSecureHeadersNonce(context)` returns the raw nonce, which is the value of the HTML `nonce` attribute. Calling it throws when that request's policy did not include `NONCE`.
+ *
+ * Pass `nonce` to generate the value yourself. The function runs once per request, and only when a directive includes `NONCE`. Return the raw value. The middleware wraps it as `'nonce-<value>'`.
+ *
+ * ```ts
+ * export const [secureHeadersMiddleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+ * 	nonce() {
+ * 		return crypto.randomUUID();
+ * 	},
+ * 	contentSecurityPolicy: {
+ * 		scriptSrc: [NONCE],
+ * 	},
+ * });
+ * ```
+ *
  *
  * > [!NOTE]
  * > Install using `bunx shadcn@latest add @remix-utils/middleware-cors`.
