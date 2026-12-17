@@ -1704,6 +1704,18 @@ export default function Component() {
 }
 ```
 
+Anchors that should keep the browser's native behavior can opt out with the `data-no-delegate` attribute. The hook resolves the clicked `<a>` (the click may land on an element inside it) and, when that anchor has `data-no-delegate`, skips `navigate()` so the browser handles the click. Use this for resource routes and for links that need a full document reload, including React Router `<Link reloadDocument>`.
+
+```html
+<a href="/resource-route" data-no-delegate>Resource route</a>
+```
+
+```tsx
+<Link to="/resource-route" reloadDocument data-no-delegate>
+	Resource route
+</Link>
+```
+
 ### Prefetch Anchors
 
 > [!NOTE]

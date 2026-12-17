@@ -1,8 +1,10 @@
-import { afterAll, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { useRef } from "react";
 import { createRoutesStub, Outlet } from "react-router";
-import { PrefetchPageAnchors } from "./use-delegated-anchors.js";
+import { PrefetchPageAnchors, useDelegatedAnchors } from "./use-delegated-anchors.js";
 
 const navigate = mock();
 
@@ -188,3 +190,101 @@ describe.skip(PrefetchPageAnchors.name, () => {
 		});
 	});
 });
+
+describe(useDelegatedAnchors.name, () => {
+	beforeAll(() => {
+		GlobalRegistrator.register({
+			url: "http://localhost:3000/",
+			settings: {
+				navigation: { disableMainFrameNavigation: true },
+			},
+		});
+	});
+
+	afterEach(() => {
+		cleanup();
+	});
+
+	afterAll(async () => {
+		await GlobalRegistrator.unregister();
+	});
+
+	test("intercepts a same-host anchor and navigates on the client", async () => {
+		let view = renderDelegated(`<a href="/page">Page</a>`);
+
+		let event = await click(await view.findByRole("link", { name: "Page" }));
+
+		expect(event.defaultPrevented).toBe(true);
+		expect(await view.findByText("Destination page")).toBeTruthy();
+	});
+
+	test("does not intercept an anchor with data-no-delegate", async () => {
+		let view = renderDelegated(
+			`<a href="/page">Page</a><a href="/resource" data-no-delegate>Resource</a>`,
+		);
+
+		let resource = await view.findByRole("link", { name: "Resource" });
+		let event = await click(resource);
+
+		expect(event.defaultPrevented).toBe(false);
+		expect(view.queryByText("Resource route")).toBeNull();
+		expect(view.getByRole("link", { name: "Page" })).toBeTruthy();
+
+		await click(view.getByRole("link", { name: "Page" }));
+
+		expect(await view.findByText("Destination page")).toBeTruthy();
+	});
+
+	test("does not intercept a click inside an anchor with data-no-delegate", async () => {
+		let view = renderDelegated(`<a href="/resource" data-no-delegate><span>Resource</span></a>`);
+
+		let event = await click(await view.findByText("Resource"));
+
+		expect(event.defaultPrevented).toBe(false);
+		expect(view.queryByText("Resource route")).toBeNull();
+		expect(view.getByText("Resource")).toBeTruthy();
+	});
+});
+
+function DelegatedContent({ html }: { html: string }) {
+	let ref = useRef<HTMLDivElement>(null);
+	useDelegatedAnchors(ref);
+	return <div ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+function renderDelegated(html: string) {
+	let Stub = createRoutesStub([
+		{
+			path: "/",
+			Component() {
+				return <DelegatedContent html={html} />;
+			},
+		},
+		{
+			path: "/page",
+			Component() {
+				return <p>Destination page</p>;
+			},
+		},
+		{
+			path: "/resource",
+			Component() {
+				return <p>Resource route</p>;
+			},
+		},
+	]);
+
+	return render(<Stub initialEntries={["/"]} />);
+}
+
+async function click(element: Element) {
+	let event = new MouseEvent("click", {
+		bubbles: true,
+		cancelable: true,
+		button: 0,
+	});
+	await act(async () => {
+		element.dispatchEvent(event);
+	});
+	return event;
+}
