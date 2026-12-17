@@ -31,6 +31,22 @@
 			"registryDependencies": ["middleware-singleton"]
 		},
 		{
+			"name": "middleware-client-ip",
+			"type": "registry:lib",
+			"files": [
+				{
+					"path": "src/server/middleware/client-ip.ts",
+					"type": "registry:lib"
+				},
+				{
+					"path": "src/server/middleware/utils.ts",
+					"type": "registry:lib"
+				}
+			],
+			"dependencies": ["@sdxc/ip@2026.12.15", "@sdxc/result@2026.10.13", "react-router"],
+			"registryDependencies": ["get-client-ip-address"]
+		},
+		{
 			"name": "middleware-context-storage",
 			"type": "registry:lib",
 			"files": [
@@ -240,13 +256,9 @@
 				{
 					"path": "src/server/get-client-ip-address.ts",
 					"type": "registry:lib"
-				},
-				{
-					"path": "src/server/get-headers.ts",
-					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["is-ip"]
+			"dependencies": ["@sdxc/ip@2026.12.15", "@sdxc/result@2026.10.13"]
 		},
 		{
 			"name": "is-prefetch",
