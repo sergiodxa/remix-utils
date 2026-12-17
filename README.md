@@ -26,8 +26,8 @@ Additional optional dependencies may be needed, all optional dependencies are:
 
 - `react-router`
 - `@edgefirst-dev/batcher`
-- `@sdxc/crypto@2026.10.21`
-- `@sdxc/jwt@2026.10.13`
+- `@sdxc/crypto@2026.12.15`
+- `@sdxc/jwt@2026.12.15`
 - `@sdxc/result@2026.10.13`
 - `@sdxc/server-timing@2026.10.13`
 - `is-ip`
@@ -42,7 +42,7 @@ The utils that require an extra optional dependency mention it in their document
 If you want to install them all run:
 
 ```sh
-npm add @edgefirst-dev/batcher @sdxc/crypto@2026.10.21 @sdxc/jwt@2026.10.13 @sdxc/result@2026.10.13 @sdxc/server-timing@2026.10.13 is-ip intl-parse-accept-language
+npm add @edgefirst-dev/batcher @sdxc/crypto@2026.12.15 @sdxc/jwt@2026.12.15 @sdxc/result@2026.10.13 @sdxc/server-timing@2026.10.13 is-ip intl-parse-accept-language
 ```
 
 React and React Router packages should be already installed in your project.

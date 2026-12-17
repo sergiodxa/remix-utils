@@ -4,7 +4,7 @@ import { eventStream } from "./event-stream.js";
 describe(eventStream, () => {
 	test("returns a response", () => {
 		let controller = new AbortController();
-		let response = eventStream(controller.signal, (_, __) => {
+		let response = eventStream(controller.signal, () => {
 			// biome-ignore lint/suspicious/noEmptyBlockStatements: Test
 			return () => {};
 		});
@@ -14,7 +14,7 @@ describe(eventStream, () => {
 
 	test("response is a readable stream", async () => {
 		let controller = new AbortController();
-		let response = eventStream(controller.signal, (_, __) => {
+		let response = eventStream(controller.signal, () => {
 			// biome-ignore lint/suspicious/noEmptyBlockStatements: Test
 			return () => {};
 		});
@@ -29,7 +29,7 @@ describe(eventStream, () => {
 		let controller = new AbortController();
 		let response = eventStream(
 			controller.signal,
-			(send, _) => {
+			(send) => {
 				send({ data: "hello" });
 				send({ event: "multi-line", data: "hello\nworld" });
 				send({ event: "crlf", data: "hello\r\nworld" });
