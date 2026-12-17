@@ -125,7 +125,6 @@ import type {
 } from "react-router";
 
 import { createContext, createSession } from "react-router";
-import type { MiddlewareGetter } from "./utils.js";
 
 /**
  * Creates a session middleware that uses the provided session storage object
@@ -329,6 +328,8 @@ export namespace createSessionMiddleware {
 		 */
 		renew(): void;
 	}
+
+	export type MiddlewareGetter<T> = import("./utils.js").MiddlewareGetter<T>;
 
 	export type ReturnType<Data, FlashData> = [
 		MiddlewareFunction<Response>,

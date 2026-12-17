@@ -125,7 +125,6 @@
 import { Base64, sha256 } from "@sdxc/crypto";
 import { isFailure, unwrap } from "@sdxc/result";
 import { createContext, type MiddlewareFunction, type RouterContextProvider } from "react-router";
-import type { MiddlewareGetter } from "./utils.js";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -269,6 +268,8 @@ export namespace createBasicAuthMiddleware {
 	}
 
 	export type Options = HardCodedUserOptions | DynamicUserOptions;
+
+	export type MiddlewareGetter<T> = import("./utils.js").MiddlewareGetter<T>;
 
 	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<User["username"]>];
 

@@ -1231,4 +1231,10 @@
  */
 import type { RouterContextProvider } from "react-router";
 
+/**
+ * Reads a value a middleware stored in the router context.
+ *
+ * Each public middleware re-exports this alias from its own namespace so
+ * declaration emit names the getter from that entrypoint.
+ */
 export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;

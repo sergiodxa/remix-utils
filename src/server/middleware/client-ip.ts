@@ -41,7 +41,6 @@ import type { IP } from "@sdxc/ip";
 import type { MiddlewareFunction } from "react-router";
 import { createContext } from "react-router";
 import { getClientIPAddress } from "../get-client-ip-address.js";
-import type { MiddlewareGetter } from "./utils.js";
 
 /**
  * Create a middleware that resolves the client's address once per request and
@@ -77,6 +76,8 @@ export function createClientIPMiddleware(): createClientIPMiddleware.ReturnType 
 }
 
 export namespace createClientIPMiddleware {
+	export type MiddlewareGetter<T> = import("./utils.js").MiddlewareGetter<T>;
+
 	/**
 	 * The return type of `createClientIPMiddleware`.
 	 */
