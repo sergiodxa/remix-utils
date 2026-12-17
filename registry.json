@@ -246,7 +246,7 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["is-ip"]
+			"dependencies": ["@sdxc/ip@2026.12.15", "@sdxc/result@2026.10.13"]
 		},
 		{
 			"name": "is-prefetch",

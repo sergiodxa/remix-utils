@@ -3,7 +3,7 @@
  * > Install using `bunx shadcn@latest add @remix-utils/get-client-ip-address`.
  *
  * > [!NOTE]
- * > This depends on `is-ip`.
+ * > This depends on `@sdxc/ip` and `@sdxc/result`.
  *
  * This function receives a Request or Headers objects and will try to get the IP address of the client (the user) who originated the request.
  *
@@ -38,6 +38,12 @@
  * - oxygen-buyer-ip
  *
  * When a header is found that contains a valid IP address, it will return without checking the other headers.
+ *
+ * `Forwarded` is read per [RFC 7239](https://datatracker.ietf.org/doc/html/rfc7239#section-4). The value is split on commas first, then on semicolons, and `for` is matched without regard to case. Quotes, IPv6 brackets, and a trailing port are removed before the address is checked. `unknown` and obfuscated identifiers (tokens that start with `_`) are skipped. A quote opened in one element cannot swallow the next one.
+ *
+ * Every candidate is parsed with `@sdxc/ip` and returned in canonical form. A leading-zero IPv4 address, a zone identifier, or any other value that is not exactly one address is rejected.
+ *
+ * On Cloudflare Workers, a `Request` whose runtime set `cf` is answered only from `CF-Connecting-IP`. Other headers on that request are ignored.
  *
  * > [!WARNING]
  * > On local development the function is most likely to return `null`. This is because the browser doesn't send any of the above headers, if you want to simulate those headers you will need to either add it to the request Remix receives in your HTTP server or run a reverse proxy like NGINX that can add them for you.
