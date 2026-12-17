@@ -21,8 +21,11 @@
  * 	nameFieldName: "name__confirm",
  * 	validFromFieldName: "from__confirm", // null to disable it
  * 	encryptionSeed: undefined, // Ideally it should be unique even between processes
+ * 	strict: false, // true to throw SpamError when honeypot fields are missing
  * });
  * ```
+ *
+ * `strict` defaults to `false`. `honeypot.check` then skips validation when neither `nameFieldName` nor `validFromFieldName` is present in the `FormData`. That lets one action serve forms that do not render `HoneypotInputs`, such as forms behind a login. Set `strict: true` to require those fields. A missing honeypot field throws a `SpamError` with the message `"Missing honeypot input"`.
  *
  * Then, in your `app/root` loader, call `honeypot.getInputProps()` and return it.
  *
