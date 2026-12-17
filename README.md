@@ -1704,6 +1704,13 @@ export default function Component() {
 }
 ```
 
+Pass React Router's `NavigateOptions` as the second argument to control that client-side navigation. This includes `viewTransition`, `replace`, and `preventScrollReset`.
+
+```tsx
+let ref = useRef<HTMLDivElement>(null);
+useDelegatedAnchors(ref, { viewTransition: true });
+```
+
 ### Prefetch Anchors
 
 > [!NOTE]
@@ -1730,6 +1737,14 @@ export default function Component() {
 		</PrefetchPageAnchors>
 	);
 }
+```
+
+`PrefetchPageAnchors` accepts the same navigate options and forwards them to every delegated anchor.
+
+```tsx
+<PrefetchPageAnchors options={{ viewTransition: true }}>
+	<article dangerouslySetInnerHTML={{ __html: content }} />
+</PrefetchPageAnchors>
 ```
 
 Now you can see in your DevTools that when the user hovers an anchor it will prefetch it, and when the user clicks it will do a client-side navigation.
