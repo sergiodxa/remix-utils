@@ -1582,7 +1582,7 @@ https://remix.utills/?redirectTo=https://malicious.app
 To help you prevent this Remix Utils gives you a `safeRedirect` function which can be used to check if the URL is "safe".
 
 > [!NOTE]
-> In this context, safe means the URL starts with `/` but not `//`, this means the URL is a pathname inside the same app and not an external link.
+> In this context, safe means a pathname inside the same app: it starts with `/` but not `//` or `/\`, it does not contain `..`, and it does not contain ASCII control characters. Browsers strip tab and newline before parsing a URL, so `/\t/evil.example` would otherwise become the protocol-relative URL `//evil.example`.
 
 ```ts
 import { safeRedirect } from "remix-utils/safe-redirect";
