@@ -66,6 +66,7 @@
  * @module Middleware/Batcher
  */
 import { Batcher } from "@edgefirst-dev/batcher";
+import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { createSingletonMiddleware } from "./singleton.js";
 
 /**
@@ -73,10 +74,17 @@ import { createSingletonMiddleware } from "./singleton.js";
  * @returns A tuple containing the middleware function and a function to get the
  * batcher instance from the context.
  */
-export function createBatcherMiddleware() {
+export function createBatcherMiddleware(): createBatcherMiddleware.ReturnType {
 	return createSingletonMiddleware({
 		instantiator: () => new Batcher(),
 	});
+}
+
+export namespace createBatcherMiddleware {
+	/** Reads a value this middleware stored in the router context. */
+	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
+
+	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<Batcher>];
 }
 
 export type { Batcher };

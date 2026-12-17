@@ -78,7 +78,6 @@
  */
 import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { createContext } from "react-router";
-import type { MiddlewareGetter } from "./utils.js";
 
 /**
  * Creates a singleton middleware that creates an instance of an object and
@@ -114,6 +113,9 @@ export namespace createSingletonMiddleware {
 	export interface Options<T> {
 		instantiator(request: Request, context: Readonly<RouterContextProvider>): T;
 	}
+
+	/** Reads a value this middleware stored in the router context. */
+	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
 
 	export type ReturnType<T> = [MiddlewareFunction<Response>, MiddlewareGetter<T>];
 }

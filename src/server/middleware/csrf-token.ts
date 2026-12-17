@@ -139,7 +139,6 @@
 import type { Cookie, MiddlewareFunction, RouterContextProvider } from "react-router";
 import { createContext } from "react-router";
 import { CSRF, CSRFError } from "../csrf.js";
-import type { MiddlewareGetter } from "./utils.js";
 
 /**
  * Creates a CSRF token middleware that validates requests using a token stored
@@ -380,6 +379,9 @@ export namespace createCsrfTokenMiddleware {
 		 */
 		onInvalidToken?: InvalidTokenHandler;
 	}
+
+	/** Reads a value this middleware stored in the router context. */
+	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
 
 	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<string>];
 }

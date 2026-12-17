@@ -40,9 +40,8 @@
  * @module Middleware/Server Timing
  */
 import { TimingCollector } from "@sdxc/server-timing";
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 import { createContext } from "react-router";
-import type { MiddlewareGetter } from "./utils.js";
 
 /**
  * Create a middleware that gives you access to a `TimingCollector` instance,
@@ -86,6 +85,9 @@ export function createServerTimingMiddleware(): createServerTimingMiddleware.Ret
 }
 
 export namespace createServerTimingMiddleware {
+	/** Reads a value this middleware stored in the router context. */
+	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
+
 	/**
 	 * The return type of `createServerTimingMiddleware`.
 	 */

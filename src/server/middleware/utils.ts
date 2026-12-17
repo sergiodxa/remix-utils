@@ -1226,6 +1226,8 @@
  * @author [Sergio Xalambrí](https://sergiodxa.com)
  * @module Server/Middleware Utils
  */
-import type { RouterContextProvider } from "react-router";
 
-export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
+// Documentation only. Each public middleware module declares its own getter
+// type. A shared type in this file is not a package entrypoint, so a consumer
+// `.d.ts` cannot name it (TS2742).
+export {};

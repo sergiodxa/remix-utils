@@ -164,7 +164,6 @@ import {
 	type MiddlewareFunction,
 	RouterContextProvider,
 } from "react-router";
-import type { MiddlewareGetter } from "./utils.js";
 
 export function createJWKAuthMiddleware({
 	jwksUri,
@@ -325,6 +324,9 @@ export namespace createBearerAuthMiddleware {
 	}
 
 	export type Options = HeaderOptions | CookieOptions;
+
+	/** Reads a value this middleware stored in the router context. */
+	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
 
 	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<JWT>];
 }

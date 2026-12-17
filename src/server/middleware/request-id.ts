@@ -66,9 +66,8 @@
  * @author [Sergio Xalambrí](https://sergiodxa.com)
  * @module Middleware/Request ID
  */
-import type { MiddlewareFunction } from "react-router";
-import { createContext, RouterContextProvider } from "react-router";
-import type { MiddlewareGetter } from "./utils.js";
+import type { MiddlewareFunction, RouterContextProvider } from "react-router";
+import { createContext } from "react-router";
 
 export function createRequestIDMiddleware({
 	generator = defaultGenerator,
@@ -119,6 +118,9 @@ export namespace createRequestIDMiddleware {
 		 */
 		generator?(): string;
 	}
+
+	/** Reads a value this middleware stored in the router context. */
+	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
 
 	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<string>];
 }
