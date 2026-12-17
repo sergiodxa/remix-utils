@@ -789,6 +789,7 @@
  * 	nameFieldName: "name__confirm", // Default honeypot field name
  * 	validFromFieldName: "from__confirm", // Optional timestamp field for validation
  * 	encryptionSeed: undefined, // Unique seed for encryption (recommended for extra security)
+ * 	strict: false, // true to throw SpamError when honeypot fields are missing
  *
  * 	onSpam(error) {
  * 		// Handle SpamError here and return a Response
@@ -796,6 +797,8 @@
  * 	},
  * });
  * ```
+ *
+ * `strict` defaults to `false`. The middleware then skips the honeypot check when a form submission omits the honeypot fields. Set `strict: true` to require those fields. A missing honeypot field throws a `SpamError`, which `onSpam` can turn into a response.
  *
  * Add the `honeypotMiddleware` to the `middleware` array in the route where you want to enable spam protection, use it in your `app/root.tsx` file to apply it globally:
  *

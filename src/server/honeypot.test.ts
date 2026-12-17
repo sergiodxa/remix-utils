@@ -37,6 +37,48 @@ describe(Honeypot, () => {
 		expect(new Honeypot().check(formData)).resolves.toBeUndefined();
 	});
 
+	test("skips the check when honeypot fields are absent and strict is false", async () => {
+		let formData = new FormData();
+		await expect(new Honeypot().check(formData)).resolves.toBeUndefined();
+		await expect(new Honeypot({ strict: false }).check(formData)).resolves.toBeUndefined();
+	});
+
+	test("throws SpamError when honeypot fields are missing and strict is true", async () => {
+		let formData = new FormData();
+		await expect(new Honeypot({ strict: true }).check(formData)).rejects.toThrowError(
+			new SpamError("Missing honeypot input"),
+		);
+	});
+
+	test("passes when honeypot fields are present and strict is true", async () => {
+		let honeypot = new Honeypot({ strict: true });
+		let props = await honeypot.getInputProps();
+		invariant(props.validFromFieldName, "validFromFieldName is null");
+
+		let formData = new FormData();
+		formData.set(props.nameFieldName, "");
+		formData.set(props.validFromFieldName, props.encryptedValidFrom);
+
+		await expect(honeypot.check(formData)).resolves.toBeUndefined();
+	});
+
+	test("passes in strict mode when valid from is disabled and the name field is empty", async () => {
+		let honeypot = new Honeypot({ strict: true, validFromFieldName: null });
+		let props = await honeypot.getInputProps();
+
+		let formData = new FormData();
+		formData.set(props.nameFieldName, "");
+
+		await expect(honeypot.check(formData)).resolves.toBeUndefined();
+	});
+
+	test("throws SpamError in strict mode when the name field is missing and valid from is disabled", async () => {
+		let formData = new FormData();
+		await expect(
+			new Honeypot({ strict: true, validFromFieldName: null }).check(formData),
+		).rejects.toThrowError(new SpamError("Missing honeypot input"));
+	});
+
 	test("checks validity of FormData with encrypted timestamp and randomized field name", async () => {
 		let honeypot = new Honeypot({ randomizeNameFieldName: true });
 

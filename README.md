@@ -1941,8 +1941,11 @@ export const honeypot = new Honeypot({
 	nameFieldName: "name__confirm",
 	validFromFieldName: "from__confirm", // null to disable it
 	encryptionSeed: undefined, // Ideally it should be unique even between processes
+	strict: false, // true to throw SpamError when honeypot fields are missing
 });
 ```
+
+`strict` defaults to `false`. `honeypot.check` then skips validation when neither `nameFieldName` nor `validFromFieldName` is present in the `FormData`. That lets one action serve forms that do not render `HoneypotInputs`, such as forms behind a login. Set `strict: true` to require those fields. A missing honeypot field throws a `SpamError` with the message `"Missing honeypot input"`.
 
 Then, in your `app/root` loader, call `honeypot.getInputProps()` and return it.
 
@@ -2938,6 +2941,7 @@ export const [honeypotMiddleware, getHoneypotInputProps] = createHoneypotMiddlew
 	nameFieldName: "name__confirm", // Default honeypot field name
 	validFromFieldName: "from__confirm", // Optional timestamp field for validation
 	encryptionSeed: undefined, // Unique seed for encryption (recommended for extra security)
+	strict: false, // true to throw SpamError when honeypot fields are missing
 
 	onSpam(error) {
 		// Handle SpamError here and return a Response
@@ -2945,6 +2949,8 @@ export const [honeypotMiddleware, getHoneypotInputProps] = createHoneypotMiddlew
 	},
 });
 ```
+
+`strict` defaults to `false`. The middleware then skips the honeypot check when a form submission omits the honeypot fields. Set `strict: true` to require those fields. A missing honeypot field throws a `SpamError`, which `onSpam` can turn into a response.
 
 Add the `honeypotMiddleware` to the `middleware` array in the route where you want to enable spam protection, use it in your `app/root.tsx` file to apply it globally:
 
