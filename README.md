@@ -1384,7 +1384,9 @@ The `event` name in both the event stream and the hook is optional, in which cas
 
 For Server-Sent Events to work, your server must support HTTP streaming. If you don't get SSE to work check if your deployment platform has support for it.
 
-Because SSE count towards the limit of HTTP connections per domain, the `useEventSource` hook keeps a global map of connections based on the provided URL and options. As long as they are the same, the hook will open a single SSE connection and share it between instances of the hook.
+Because SSE count towards the limit of HTTP connections per domain, the `useEventSource` hook keeps a global map of connections based on the URL and `withCredentials`. As long as they are the same, the hook will open a single SSE connection and share it between instances of the hook. Creating a new `URL` with the same href does not open another connection.
+
+Set `withCredentials` to `true` to include cookies on a cross-origin stream. Omit it to leave the browser default unchanged.
 
 Once there are no more instances of the hook re-using a connection, it will be closed and removed from the map.
 
