@@ -1539,7 +1539,7 @@ export default function handleRequest(
 
 The `preloadRouteAssets` is a combination of both `preloadLinkedAssets` and `preloadModuleAssets` so you can use it to preload all assets for a route, if you use this one you don't need the other two
 
-The `preloadLinkedAssets` function will preload any link with `rel: "preload"` added with the Remix's `LinkFunction`, so you can configure assets to preload in your route and send them in the headers automatically. It will additionally preload any linked stylesheet file (with `rel: "stylesheet"`) even if not preloaded so it will load faster.
+The `preloadLinkedAssets` function will preload any link with `rel: "preload"` added with the Remix's `LinkFunction`, so you can configure assets to preload in your route and send them in the headers automatically. It will additionally preload any linked stylesheet file (with `rel: "stylesheet"`) even if not preloaded so it will load faster. `fetchPriority` (`"high"`, `"low"`, or `"auto"`) on the descriptor is copied to the `Link` header as `fetchpriority`. When the descriptor omits it, the parameter is left off. React Router's `LinkDescriptor` does not declare `fetchPriority` yet; the property is still read at runtime, so widen the link type if TypeScript reports an excess property.
 
 The `preloadModuleAssets` function will preload all the JS files Remix adds to the page when hydrating it, Remix already renders a `<link rel="modulepreload">` for each now before the `<script type="module">` used to start the application, this will use Link headers to preload those assets.
 
