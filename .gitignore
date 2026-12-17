@@ -5,3 +5,8 @@
 
 *.log
 .DS_Store
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+npm-shrinkwrap.json
+deno.lock
