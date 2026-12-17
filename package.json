@@ -54,6 +54,10 @@
 			"types": "./build/server/middleware/batcher.d.ts",
 			"default": "./build/server/middleware/batcher.js"
 		},
+		"./middleware/client-ip": {
+			"types": "./build/server/middleware/client-ip.d.ts",
+			"default": "./build/server/middleware/client-ip.js"
+		},
 		"./middleware/context-storage": {
 			"types": "./build/server/middleware/context-storage.d.ts",
 			"default": "./build/server/middleware/context-storage.js"
@@ -269,6 +273,7 @@
 		"@edgefirst-dev/batcher": "^1.0.1",
 		"@happy-dom/global-registrator": "^21.0.4",
 		"@sdxc/crypto": "2026.12.15",
+		"@sdxc/ip": "2026.12.15",
 		"@sdxc/jwt": "2026.12.15",
 		"@sdxc/result": "2026.10.13",
 		"@sdxc/server-timing": "2026.10.13",
@@ -280,7 +285,6 @@
 		"@types/bun": "^1.4.5",
 		"@types/react": "^19.3.4",
 		"intl-parse-accept-language": "^1.0.0",
-		"is-ip": "5.0.1",
 		"msw": "^2.15.0",
 		"oxfmt": "^0.83.0",
 		"oxlint": "^1.98.0",
@@ -297,12 +301,12 @@
 	"peerDependencies": {
 		"@edgefirst-dev/batcher": "^1.0.0",
 		"@sdxc/crypto": "2026.12.15",
+		"@sdxc/ip": "2026.12.15",
 		"@sdxc/jwt": "2026.12.15",
 		"@sdxc/result": "2026.10.13",
 		"@sdxc/server-timing": "2026.10.13",
 		"@standard-schema/spec": "^1.0.0",
 		"intl-parse-accept-language": "^1.0.0",
-		"is-ip": "^5.0.1",
 		"react": ">=19.2.7",
 		"react-router": "^8.0.0"
 	},
@@ -311,6 +315,9 @@
 			"optional": true
 		},
 		"@sdxc/crypto": {
+			"optional": true
+		},
+		"@sdxc/ip": {
 			"optional": true
 		},
 		"@sdxc/jwt": {
@@ -329,9 +336,6 @@
 			"optional": true
 		},
 		"intl-parse-accept-language": {
-			"optional": true
-		},
-		"is-ip": {
 			"optional": true
 		},
 		"react": {
