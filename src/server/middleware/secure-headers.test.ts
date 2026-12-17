@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createSecureHeadersMiddleware } from "./secure-headers.js";
+import { RouterContextProvider } from "react-router";
+import { createSecureHeadersMiddleware, NONCE } from "./secure-headers.js";
 import { runMiddleware } from "./test-helper.js";
 
 describe(createSecureHeadersMiddleware, () => {
@@ -296,6 +297,154 @@ describe(createSecureHeadersMiddleware, () => {
 				'e1="https://a.example.com/reports", e2="https://b.example.com/reports"',
 			);
 			expect(res.headers.get(cspHeaderName)).toEqual("default-src 'self'; report-to e1");
+		});
+	});
+
+	describe("CSP nonce", () => {
+		test("keeps the middleware as the first tuple element", () => {
+			let [middleware, getSecureHeadersNonce] = createSecureHeadersMiddleware();
+
+			expect(middleware).toBeFunction();
+			expect(getSecureHeadersNonce).toBeFunction();
+		});
+
+		test("replaces NONCE in the CSP header and exposes the raw value", async () => {
+			let [middleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+				nonce: () => "abc123",
+				contentSecurityPolicy: {
+					defaultSrc: ["'self'"],
+					scriptSrc: ["'self'", NONCE, "'strict-dynamic'"],
+					styleSrc: [NONCE],
+				},
+			});
+			let context = new RouterContextProvider();
+
+			let response = await runMiddleware(middleware, { context });
+
+			expect(getSecureHeadersNonce(context)).toBe("abc123");
+			expect(response.headers.get("Content-Security-Policy")).toEqual(
+				"default-src 'self'; script-src 'self' 'nonce-abc123' 'strict-dynamic'; style-src 'nonce-abc123'",
+			);
+			expect(response.headers.get("X-Frame-Options")).toEqual("SAMEORIGIN");
+			expect(response.headers.get("X-Powered-By")).toBeNull();
+		});
+
+		test("stores the nonce before downstream handlers run", async () => {
+			let [middleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+				nonce: () => "during-next",
+				contentSecurityPolicy: { scriptSrc: [NONCE] },
+			});
+			let context = new RouterContextProvider();
+			let nonceDuringNext: string | undefined;
+
+			let response = await runMiddleware(middleware, {
+				context,
+				async next() {
+					nonceDuringNext = getSecureHeadersNonce(context);
+					return new Response("ok");
+				},
+			});
+
+			expect(nonceDuringNext).toBe("during-next");
+			expect(response.headers.get("Content-Security-Policy")).toEqual(
+				"script-src 'nonce-during-next'",
+			);
+		});
+
+		test("uses one nonce for the enforcing and report-only policies", async () => {
+			let calls = 0;
+			let [middleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+				nonce() {
+					calls += 1;
+					return `n-${calls}`;
+				},
+				contentSecurityPolicy: {
+					scriptSrc: [NONCE],
+					styleSrc: [NONCE],
+				},
+				contentSecurityPolicyReportOnly: {
+					scriptSrc: [NONCE, "'self'"],
+				},
+			});
+			let context = new RouterContextProvider();
+
+			let response = await runMiddleware(middleware, { context });
+
+			expect(calls).toBe(1);
+			expect(getSecureHeadersNonce(context)).toBe("n-1");
+			expect(response.headers.get("Content-Security-Policy")).toEqual(
+				"script-src 'nonce-n-1'; style-src 'nonce-n-1'",
+			);
+			expect(response.headers.get("Content-Security-Policy-Report-Only")).toEqual(
+				"script-src 'nonce-n-1' 'self'",
+			);
+		});
+
+		test("leaves a policy without NONCE unchanged while the other policy uses it", async () => {
+			let [middleware] = createSecureHeadersMiddleware({
+				nonce: () => "only-enforcing",
+				contentSecurityPolicy: { scriptSrc: [NONCE] },
+				contentSecurityPolicyReportOnly: { defaultSrc: ["'self'"] },
+			});
+
+			let response = await runMiddleware(middleware);
+
+			expect(response.headers.get("Content-Security-Policy")).toEqual(
+				"script-src 'nonce-only-enforcing'",
+			);
+			expect(response.headers.get("Content-Security-Policy-Report-Only")).toEqual(
+				"default-src 'self'",
+			);
+		});
+
+		test("does not call the generator when NONCE is absent", async () => {
+			let calls = 0;
+			let [middleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+				nonce() {
+					calls += 1;
+					return "unused";
+				},
+				contentSecurityPolicy: { defaultSrc: ["'self'"] },
+			});
+			let context = new RouterContextProvider();
+
+			let response = await runMiddleware(middleware, { context });
+
+			expect(calls).toBe(0);
+			expect(response.headers.get("Content-Security-Policy")).toEqual("default-src 'self'");
+			expect(() => getSecureHeadersNonce(context)).toThrow(
+				"No CSP nonce was generated for this request. Include NONCE in a contentSecurityPolicy or contentSecurityPolicyReportOnly directive.",
+			);
+		});
+
+		test("generates a distinct base64 nonce per request", async () => {
+			let [middleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+				contentSecurityPolicy: { scriptSrc: [NONCE] },
+				contentSecurityPolicyReportOnly: { styleSrc: [NONCE] },
+			});
+			let firstContext = new RouterContextProvider();
+			let secondContext = new RouterContextProvider();
+
+			let first = await runMiddleware(middleware, { context: firstContext });
+			let second = await runMiddleware(middleware, { context: secondContext });
+
+			let firstNonce = getSecureHeadersNonce(firstContext);
+			let secondNonce = getSecureHeadersNonce(secondContext);
+
+			expect(firstNonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+			expect(secondNonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+			expect(atob(firstNonce).length).toBe(16);
+			expect(atob(secondNonce).length).toBe(16);
+			expect(firstNonce).not.toBe(secondNonce);
+			expect(first.headers.get("Content-Security-Policy")).toEqual(
+				`script-src 'nonce-${firstNonce}'`,
+			);
+			expect(first.headers.get("Content-Security-Policy-Report-Only")).toEqual(
+				`style-src 'nonce-${firstNonce}'`,
+			);
+			expect(second.headers.get("Content-Security-Policy")).toEqual(
+				`script-src 'nonce-${secondNonce}'`,
+			);
 		});
 	});
 });

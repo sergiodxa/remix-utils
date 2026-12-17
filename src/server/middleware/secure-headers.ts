@@ -23,10 +23,71 @@
  *
  * The options let's you configure the headers key values. [More info here](https://hono.dev/docs/middleware/builtin/secure-headers#supported-options).
  *
+ * ##### CSP nonce
+ *
+ * Put `NONCE` in a `contentSecurityPolicy` or `contentSecurityPolicyReportOnly` source list to allow scripts or styles with a per-request nonce. On each request the middleware generates a nonce, replaces every `NONCE` with `'nonce-<value>'` in the CSP header, and stores the raw value in the Router context.
+ *
+ * The default nonce is 16 bytes from `crypto.getRandomValues`, encoded as base64. Every directive that includes `NONCE` during that request receives the same value, including both the enforcing and report-only policies.
+ *
+ * ```ts
+ * import { createSecureHeadersMiddleware, NONCE } from "remix-utils/middleware/secure-headers";
+ *
+ * export const [secureHeadersMiddleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+ * 	contentSecurityPolicy: {
+ * 		defaultSrc: ["'self'"],
+ * 		scriptSrc: [NONCE, "'strict-dynamic'"],
+ * 		styleSrc: ["'self'", NONCE],
+ * 	},
+ * });
+ * ```
+ *
+ * Register `secureHeadersMiddleware` in `app/root.tsx` as shown above. Read the nonce in a loader and pass it through to the document.
+ *
+ * ```ts
+ * import { getSecureHeadersNonce } from "~/middleware/secure-headers.server";
+ *
+ * export async function loader({ context }: Route.LoaderArgs) {
+ * 	let nonce = getSecureHeadersNonce(context);
+ * 	return { nonce };
+ * }
+ * ```
+ *
+ * ```tsx
+ * export default function Root({ loaderData }: Route.ComponentProps) {
+ * 	return (
+ * 		<html>
+ * 			<head>
+ * 				<script nonce={loaderData.nonce} src="/app.js" />
+ * 			</head>
+ * 			<body>
+ * 				<Outlet />
+ * 			</body>
+ * 		</html>
+ * 	);
+ * }
+ * ```
+ *
+ * `getSecureHeadersNonce(context)` returns the raw nonce, which is the value of the HTML `nonce` attribute. Calling it throws when that request's policy did not include `NONCE`.
+ *
+ * Pass `nonce` to generate the value yourself. The function runs once per request, and only when a directive includes `NONCE`. Return the raw value. The middleware wraps it as `'nonce-<value>'`.
+ *
+ * ```ts
+ * export const [secureHeadersMiddleware, getSecureHeadersNonce] = createSecureHeadersMiddleware({
+ * 	nonce() {
+ * 		return crypto.randomUUID();
+ * 	},
+ * 	contentSecurityPolicy: {
+ * 		scriptSrc: [NONCE],
+ * 	},
+ * });
+ * ```
+ *
  * @author [Floryan Simar](https://github.com/TheYoxy)
  * @module Middleware/Secure Headers
  */
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction, RouterContextProvider } from "react-router";
+import { createContext } from "react-router";
+import type { MiddlewareGetter } from "./utils.js";
 
 /**
  * Secure Headers Middleware for React-router.
@@ -50,43 +111,73 @@ import type { MiddlewareFunction } from "react-router";
  * @param {overridableHeader} [customOptions.xXssProtection=true] - Settings for the X-XSS-Protection header.
  * @param {boolean} [customOptions.removePoweredBy=true] - Settings for remove X-Powered-By header.
  * @param {PermissionsPolicyOptions} [customOptions.permissionsPolicy] - Settings for the Permissions-Policy header.
- * @returns {MiddlewareHandler} The middleware handler function.
+ * @param {() => string} [customOptions.nonce] - Generates the raw per-request CSP nonce when a directive includes `NONCE`. Defaults to 16 bytes from `crypto.getRandomValues`, encoded as base64.
+ * @returns {[MiddlewareFunction<Response>, MiddlewareGetter<string>]} The secure headers middleware and a getter for the per-request CSP nonce.
  */
 export function createSecureHeadersMiddleware(
 	customOptions?: createSecureHeadersMiddleware.SecureHeadersOptions,
 ): createSecureHeadersMiddleware.ReturnType {
-	let options = { ...DEFAULT_OPTIONS, ...customOptions };
-	let headersToSet = getFilteredHeaders(options);
+	let { nonce: createNonce = generateNonce, ...headerOptions } = customOptions ?? {};
+	let options = { ...DEFAULT_OPTIONS, ...headerOptions };
+	let usesNonce =
+		policyUsesNonce(options.contentSecurityPolicy) ||
+		policyUsesNonce(options.contentSecurityPolicyReportOnly);
 
-	if (options.contentSecurityPolicy) {
-		let value = getCSPDirectives(options.contentSecurityPolicy);
-		headersToSet.push(["Content-Security-Policy", value]);
+	function headersForNonce(nonce?: string) {
+		let headersToSet = getFilteredHeaders(options);
+
+		if (options.contentSecurityPolicy) {
+			headersToSet.push([
+				"Content-Security-Policy",
+				getCSPDirectives(options.contentSecurityPolicy, nonce),
+			]);
+		}
+
+		if (options.contentSecurityPolicyReportOnly) {
+			headersToSet.push([
+				"Content-Security-Policy-Report-Only",
+				getCSPDirectives(options.contentSecurityPolicyReportOnly, nonce),
+			]);
+		}
+
+		if (options.permissionsPolicy && Object.keys(options.permissionsPolicy).length > 0) {
+			headersToSet.push([
+				"Permissions-Policy",
+				getPermissionsPolicyDirectives(options.permissionsPolicy),
+			]);
+		}
+
+		if (options.reportingEndpoints) {
+			headersToSet.push(["Reporting-Endpoints", getReportingEndpoints(options.reportingEndpoints)]);
+		}
+
+		if (options.reportTo) {
+			headersToSet.push(["Report-To", getReportToOptions(options.reportTo)]);
+		}
+
+		return headersToSet;
 	}
 
-	if (options.contentSecurityPolicyReportOnly) {
-		let value = getCSPDirectives(options.contentSecurityPolicyReportOnly);
-		headersToSet.push(["Content-Security-Policy-Report-Only", value]);
-	}
-
-	if (options.permissionsPolicy && Object.keys(options.permissionsPolicy).length > 0) {
-		headersToSet.push([
-			"Permissions-Policy",
-			getPermissionsPolicyDirectives(options.permissionsPolicy),
-		]);
-	}
-
-	if (options.reportingEndpoints) {
-		headersToSet.push(["Reporting-Endpoints", getReportingEndpoints(options.reportingEndpoints)]);
-	}
-
-	if (options.reportTo) {
-		headersToSet.push(["Report-To", getReportToOptions(options.reportTo)]);
-	}
+	// Static policies are built once. A policy that includes NONCE is built per request.
+	let staticHeaders = usesNonce ? undefined : headersForNonce();
+	// `undefined` is not a usable default: RouterContextProvider treats it as "unset" and throws.
+	let nonceContext = createContext<NonNullable<
+		SecureHeadersVariables["secureHeadersNonce"]
+	> | null>(null);
 
 	return [
-		async function secureHeaders(_, next) {
-			// should evaluate callbacks before next()
-			// some callback calls ctx.set() for embedding nonce to the page
+		async function secureHeaders({ context }, next) {
+			let headersToSet: Array<[string, string]>;
+
+			if (usesNonce) {
+				// Store the nonce before next() so loaders can read it while rendering.
+				let nonce = createNonce();
+				context.set(nonceContext, nonce);
+				headersToSet = headersForNonce(nonce);
+			} else {
+				headersToSet = staticHeaders ?? headersForNonce();
+			}
+
 			let response = await next();
 			setHeaders(response, headersToSet);
 
@@ -94,6 +185,16 @@ export function createSecureHeadersMiddleware(
 				response.headers.delete("X-Powered-By");
 			}
 			return response;
+		},
+
+		function getSecureHeadersNonce(context: Readonly<RouterContextProvider>) {
+			let nonce = context.get(nonceContext);
+			if (nonce == null) {
+				throw new Error(
+					"No CSP nonce was generated for this request. Include NONCE in a contentSecurityPolicy or contentSecurityPolicyReportOnly directive.",
+				);
+			}
+			return nonce;
 		},
 	];
 }
@@ -118,9 +219,18 @@ export namespace createSecureHeadersMiddleware {
 		xXssProtection?: overridableHeader;
 		removePoweredBy?: boolean;
 		permissionsPolicy?: PermissionsPolicyOptions;
+		/**
+		 * Generates the raw CSP nonce for a request when a directive includes {@link NONCE}.
+		 *
+		 * Return the nonce value only. The middleware wraps it as `'nonce-<value>'` in the header.
+		 * The function runs once per request, and only when `NONCE` is present.
+		 *
+		 * @default 16 bytes from `crypto.getRandomValues`, encoded as base64
+		 */
+		nonce?: () => string;
 	}
 
-	export type ReturnType = [MiddlewareFunction<Response>];
+	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<string>];
 
 	export interface Logger {
 		error(...message: string[]): void;
@@ -217,11 +327,28 @@ type ExperimentalFeatures =
 	| "unload"
 	| "verticalScroll";
 
+/**
+ * Placeholder for a per-request Content-Security-Policy nonce.
+ *
+ * Add it to a source list such as `scriptSrc` or `styleSrc`. On each request the
+ * middleware replaces it with `'nonce-<base64>'` and stores the raw value for
+ * `getSecureHeadersNonce`, the getter returned with the middleware.
+ */
+export const NONCE = Symbol("remix-utils.secure-headers.nonce");
+
+/**
+ * Per-request values read from the secure headers middleware.
+ *
+ * `secureHeadersNonce` is set when a CSP directive includes {@link NONCE}.
+ * Read it with the getter returned by {@link createSecureHeadersMiddleware}.
+ */
 export interface SecureHeadersVariables {
 	secureHeadersNonce?: string;
 }
 
-type ContentSecurityPolicyOptionValue = Array<string>;
+type ContentSecurityPolicySource = string | typeof NONCE;
+
+type ContentSecurityPolicyOptionValue = Array<ContentSecurityPolicySource>;
 
 interface ContentSecurityPolicyOptions {
 	defaultSrc?: ContentSecurityPolicyOptionValue;
@@ -318,7 +445,40 @@ function getFilteredHeaders(
 		});
 }
 
-function getCSPDirectives(contentSecurityPolicy: ContentSecurityPolicyOptions): string {
+function policyUsesNonce(policy: ContentSecurityPolicyOptions | undefined) {
+	if (!policy) return false;
+	for (let value of Object.values(policy)) {
+		if (!Array.isArray(value)) continue;
+		for (let source of value) {
+			if (source === NONCE) return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * 16 random bytes, standard base64. CSP nonce-source allows this alphabet.
+ */
+function generateNonce() {
+	let bytes = new Uint8Array(16);
+	crypto.getRandomValues(bytes);
+	let binary = "";
+	for (let byte of bytes) binary += String.fromCharCode(byte);
+	return btoa(binary);
+}
+
+function formatCspSource(source: string | typeof NONCE, nonce: string | undefined) {
+	if (source !== NONCE) return source;
+	if (nonce == null) {
+		throw new Error("CSP directive includes NONCE, but no nonce was generated for this request.");
+	}
+	return `'nonce-${nonce}'`;
+}
+
+function getCSPDirectives(
+	contentSecurityPolicy: ContentSecurityPolicyOptions,
+	nonce?: string,
+): string {
 	let resultValues: Array<string> = [];
 
 	for (let [directive, value] of Object.entries(contentSecurityPolicy)) {
@@ -327,7 +487,7 @@ function getCSPDirectives(contentSecurityPolicy: ContentSecurityPolicyOptions): 
 			directive.replace(/[A-Z]+(?![a-z])|[A-Z]/g, (match, offset) =>
 				offset ? `-${match.toLowerCase()}` : match.toLowerCase(),
 			),
-			...valueArray.flatMap((value) => [" ", value]),
+			...valueArray.flatMap((source) => [" ", formatCspSource(source, nonce)]),
 			"; ",
 		);
 	}
