@@ -471,6 +471,17 @@
 			"dependencies": ["react", "react-router"]
 		},
 		{
+			"name": "use-handle",
+			"type": "registry:hook",
+			"files": [
+				{
+					"path": "src/react/use-handle.ts",
+					"type": "registry:hook"
+				}
+			],
+			"dependencies": ["@standard-schema/spec", "react", "react-router"]
+		},
+		{
 			"name": "use-hydrated",
 			"type": "registry:hook",
 			"files": [

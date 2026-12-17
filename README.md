@@ -810,6 +810,61 @@ export function GlobalPendingUI() {
 
 The return value of `useGlobalLoadingState` is either `"idle"` or `"loading"`.
 
+### useHandle
+
+> [!NOTE]
+> Install using `bunx shadcn@latest add @remix-utils/use-handle`.
+
+> [!NOTE]
+> This depends on `react`, and `react-router`. Passing `schema` also depends on `@standard-schema/spec`.
+
+`useHandle` reads one key from every active route `handle` and returns the values in route order.
+
+The key can be a top-level name such as `"breadcrumb"` or a dot-notation path such as `"meta.title"`. The hook always returns an array. Use `.at(0)` for the first match and `.at(-1)` for the last one.
+
+```ts
+import { useHandle } from "remix-utils/use-handle";
+
+export function PageTitle() {
+	let breadcrumbs = useHandle("breadcrumb");
+	let first = breadcrumbs.at(0);
+	let title = useHandle("meta.title").at(-1);
+
+	return (
+		<header>
+			<p>{String(first ?? "")}</p>
+			<h1>{String(title ?? "")}</h1>
+		</header>
+	);
+}
+```
+
+Routes that do not export a handle, or whose handle is `null` or not an object, are skipped. Missing keys and `undefined` values are skipped. Other falsy values (`false`, `0`, `""`, and `null`) are kept.
+
+```ts
+export let handle = { breadcrumb: "Posts", meta: { title: "Posts" } };
+```
+
+Pass `{ schema }` to validate each matched value with a synchronous [Standard Schema](https://standardschema.dev/). The schema describes one item, not the array. `useHandle` returns the schema output, so transformations are preserved.
+
+```ts
+import { useHandle } from "remix-utils/use-handle";
+import { z } from "zod";
+
+let breadcrumb = z.object({
+	label: z.string(),
+	to: z.string(),
+});
+
+export function Breadcrumbs() {
+	let crumbs = useHandle("breadcrumb", { schema: breadcrumb });
+	let first = crumbs.at(0);
+	let last = crumbs.at(-1);
+}
+```
+
+An invalid item throws. Async schemas throw because `useHandle` only supports synchronous schemas.
+
 ### useHydrated
 
 > [!NOTE]
