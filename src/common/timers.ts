@@ -15,7 +15,9 @@
  * 		let controller = new AbortController();
  *
  * 		async function run() {
- * 			for await (let _ of interval(1000, { signal: controller.signal })) {
+ * 			for await (let _ of interval(1000, {
+ * 				signal: AbortSignal.any([controller.signal, request.signal]),
+ * 			})) {
  * 				send({ event: "time", data: new Date().toISOString() });
  * 			}
  * 		}
