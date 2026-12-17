@@ -2143,6 +2143,13 @@ Since React Router v7.9.0 you can use middleware to run code before and after th
 
 The session middleware let's you save a session object in the Router context so you can access it in any loader and ensure you're always working with the same Session instance.
 
+> [!WARNING]
+> **v11.** `createSessionMiddleware(sessionStorage, shouldCommit)` keeps the same arguments. `getSession()` still returns one session object for the whole request, and that object still implements React Router's `Session`, so `get`, `set`, `flash`, `unset`, `has`, `id`, `data`, and `isSession()` work as before.
+>
+> The object is now a managed session. It is not the internal session created by `SessionStorage.getSession`, so referential equality with that internal object no longer holds. Call `session.destroy()` to end the session, or `session.renew()` after a privilege change to issue a new session id. The middleware performs that choice when the request ends instead of always committing the original session. That always-commit behavior is what blocked logout and session-id rotation.
+>
+> `destroy()` and `renew()` run even when `shouldCommit` returns `false`. `shouldCommit` only applies to an ordinary commit.
+
 ```ts
 import { createSessionMiddleware } from "remix-utils/middleware/session";
 ```
@@ -2206,6 +2213,44 @@ let [sessionMiddleware, getSession] = createSessionMiddleware(sessionStorage, (p
 	return current.user.id !== previous.user.id;
 });
 ```
+
+##### Destroying a session
+
+Call `session.destroy()` to end the session, for example on logout. When the request finishes, the middleware calls `sessionStorage.destroySession(session)` and appends the returned `Set-Cookie` header. It does not call `commitSession`, so the session you just deleted is not written back.
+
+```ts
+import { redirect } from "react-router";
+import { getSession } from "~/middleware/session.server";
+
+export async function action({ context }: Route.ActionArgs) {
+	getSession(context).destroy();
+	return redirect("/login");
+}
+```
+
+`destroy()` after `renew()` drops the replacement session and destroys the session id the request started with.
+
+##### Renewing the session id
+
+Call `session.renew()` after a privilege change, such as a successful login, to prevent [session fixation](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#renew-the-session-id-after-any-privilege-level-change). The managed session keeps its data, including flash data and anything you set before or after `renew()`. When the request finishes, the middleware destroys the previous session id and commits a new session.
+
+```ts
+import { redirect } from "react-router";
+import { getSession } from "~/middleware/session.server";
+
+export async function action({ context }: Route.ActionArgs) {
+	let session = getSession(context);
+	session.set("userId", user.id);
+	session.renew();
+	return redirect("/dashboard");
+}
+```
+
+On id-backed session storage (memory, Redis, a database), the previous id is deleted and the new cookie carries a new id. On cookie session storage the id is the cookie itself, so the committed cookie replaces the previous one. Put the new privilege in the session before `renew()` so that cookie value changes.
+
+The `Set-Cookie` from `destroySession` is not sent on renew, because that header expires the cookie. Only the committed session's cookie is sent.
+
+Calling `renew()` after `destroy()` throws.
 
 #### Logger Middleware
 
