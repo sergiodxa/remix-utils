@@ -26,8 +26,8 @@ Additional optional dependencies may be needed, all optional dependencies are:
 
 - `react-router`
 - `@edgefirst-dev/batcher`
-- `@sdxc/crypto@2026.10.21`
-- `@sdxc/jwt@2026.10.13`
+- `@sdxc/crypto@2026.12.15`
+- `@sdxc/jwt@2026.12.15`
 - `@sdxc/result@2026.10.13`
 - `@sdxc/server-timing@2026.10.13`
 - `@sdxc/ip@2026.12.15`
@@ -42,7 +42,7 @@ The utils that require an extra optional dependency mention it in their document
 If you want to install them all run:
 
 ```sh
-npm add @edgefirst-dev/batcher @sdxc/crypto@2026.10.21 @sdxc/jwt@2026.10.13 @sdxc/result@2026.10.13 @sdxc/server-timing@2026.10.13 @sdxc/ip@2026.12.15 intl-parse-accept-language
+npm add @edgefirst-dev/batcher @sdxc/crypto@2026.12.15 @sdxc/jwt@2026.12.15 @sdxc/result@2026.10.13 @sdxc/server-timing@2026.10.13 @sdxc/ip@2026.12.15 intl-parse-accept-language
 ```
 
 React and React Router packages should be already installed in your project.
@@ -259,7 +259,7 @@ The CORS function let you implement CORS headers on your loaders and actions so 
 There are two main ways to use the `cors` function.
 
 1. Use it on each loader/action where you want to enable it.
-2. Use it globally on entry.server handleRequest and handleDataRequest export.
+2. Apply it globally with [`corsMiddleware`](#cors-middleware) in `app/root.tsx`. That covers every route and every response, including responses thrown from loaders and actions.
 
 If you want to use it on every loader/action, you can do it like this:
 
@@ -297,63 +297,28 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 ```
 
-If you want to setup it globally once, you can do it like this in `entry.server`
+To apply CORS on every route, create a middleware and export it from a server module:
 
-```tsx
-import { cors } from "remix-utils/cors";
+```ts
+import { createCorsMiddleware } from "remix-utils/middleware/cors";
 
-const ABORT_DELAY = 5000;
-
-export default function handleRequest(
-	request: Request,
-	responseStatusCode: number,
-	responseHeaders: Headers,
-	remixContext: EntryContext,
-) {
-	let callbackName = isbot(request.headers.get("user-agent")) ? "onAllReady" : "onShellReady";
-
-	return new Promise((resolve, reject) => {
-		let didError = false;
-
-		let { pipe, abort } = renderToPipeableStream(
-			<RemixServer context={remixContext} url={request.url} />,
-			{
-				[callbackName]: () => {
-					let body = new PassThrough();
-
-					responseHeaders.set("Content-Type", "text/html");
-
-					cors(
-						request,
-						new Response(body, {
-							headers: responseHeaders,
-							status: didError ? 500 : responseStatusCode,
-						}),
-					).then((response) => {
-						resolve(response);
-					});
-
-					pipe(body);
-				},
-				onShellError: (err: unknown) => {
-					reject(err);
-				},
-				onError: (error: unknown) => {
-					didError = true;
-
-					console.error(error);
-				},
-			},
-		);
-
-		setTimeout(abort, ABORT_DELAY);
-	});
-}
-
-export let handleDataRequest: HandleDataRequestFunction = async (response, { request }) => {
-	return await cors(request, response);
-};
+export const [corsMiddleware] = createCorsMiddleware();
 ```
+
+Then add it to the `middleware` array in `app/root.tsx`:
+
+```ts
+import { corsMiddleware } from "~/middleware/cors.server";
+
+export const middleware: Route.MiddlewareFunction[] = [corsMiddleware];
+```
+
+`corsMiddleware` runs for every request on the routes where it is mounted. Mounted from the root route, it sets CORS headers on responses returned by loaders and actions and on responses those functions throw.
+
+> [!IMPORTANT]
+> `entry.server` only covers document requests and does not handle responses thrown from loaders or actions. `handleRequest` runs for document renders only. `handleDataRequest` only sees single-fetch `.data` requests, and resource routes never pass through either function. A `Response` thrown from a loader or action (for example `throw new Response(...)` or `throw redirect(...)`) is sent without the headers `cors` would add. Use `corsMiddleware` in `app/root.tsx` to apply CORS to every route and every response.
+
+See [CORS Middleware](#cors-middleware) to customize `origin`, `methods`, and the other options.
 
 #### Options
 
@@ -1718,6 +1683,13 @@ export default function Component() {
 }
 ```
 
+Pass React Router's `NavigateOptions` as the second argument to control that client-side navigation. This includes `viewTransition`, `replace`, and `preventScrollReset`.
+
+```tsx
+let ref = useRef<HTMLDivElement>(null);
+useDelegatedAnchors(ref, { viewTransition: true });
+```
+
 ### Prefetch Anchors
 
 > [!NOTE]
@@ -1744,6 +1716,14 @@ export default function Component() {
 		</PrefetchPageAnchors>
 	);
 }
+```
+
+`PrefetchPageAnchors` accepts the same navigate options and forwards them to every delegated anchor.
+
+```tsx
+<PrefetchPageAnchors options={{ viewTransition: true }}>
+	<article dangerouslySetInnerHTML={{ __html: content }} />
+</PrefetchPageAnchors>
 ```
 
 Now you can see in your DevTools that when the user hovers an anchor it will prefetch it, and when the user clicks it will do a client-side navigation.
@@ -1966,7 +1946,7 @@ import { honeypot } from "~/honeypot.server";
 
 export async function loader() {
 	// more code here
-	return json({ honeypotInputProps: honeypot.getInputProps() });
+	return json({ honeypotInputProps: await honeypot.getInputProps() });
 }
 ```
 
@@ -2031,7 +2011,7 @@ import { honeypot } from "~/honeypot.server";
 export async function action({ request }) {
 	let formData = await request.formData();
 	try {
-		honeypot.check(formData);
+		await honeypot.check(formData);
 	} catch (error) {
 		if (error instanceof SpamError) {
 			// handle spam requests here
@@ -2132,13 +2112,19 @@ import { interval } from "remix-utils/timers";
 
 export async function loader({ request }: Route.LoaderArgs) {
 	return eventStream(request.signal, function setup(send) {
+		let controller = new AbortController();
+
 		async function run() {
-			for await (let _ of interval(1000, { signal: request.signal })) {
+			for await (let _ of interval(1000, {
+				signal: AbortSignal.any([controller.signal, request.signal]),
+			})) {
 				send({ event: "time", data: new Date().toISOString() });
 			}
 		}
 
 		run();
+
+		return () => controller.abort(); // Cleanup function
 	});
 }
 ```
@@ -2156,6 +2142,13 @@ Since React Router v7.9.0 you can use middleware to run code before and after th
 > Install using `bunx shadcn@latest add @remix-utils/middleware-session`.
 
 The session middleware let's you save a session object in the Router context so you can access it in any loader and ensure you're always working with the same Session instance.
+
+> [!WARNING]
+> **v11.** `createSessionMiddleware(sessionStorage, shouldCommit)` keeps the same arguments. `getSession()` still returns one session object for the whole request, and that object still implements React Router's `Session`, so `get`, `set`, `flash`, `unset`, `has`, `id`, `data`, and `isSession()` work as before.
+>
+> The object is now a managed session. It is not the internal session created by `SessionStorage.getSession`, so referential equality with that internal object no longer holds. Call `session.destroy()` to end the session, or `session.renew()` after a privilege change to issue a new session id. The middleware performs that choice when the request ends instead of always committing the original session. That always-commit behavior is what blocked logout and session-id rotation.
+>
+> `destroy()` and `renew()` run even when `shouldCommit` returns `false`. `shouldCommit` only applies to an ordinary commit.
 
 ```ts
 import { createSessionMiddleware } from "remix-utils/middleware/session";
@@ -2220,6 +2213,44 @@ let [sessionMiddleware, getSession] = createSessionMiddleware(sessionStorage, (p
 	return current.user.id !== previous.user.id;
 });
 ```
+
+##### Destroying a session
+
+Call `session.destroy()` to end the session, for example on logout. When the request finishes, the middleware calls `sessionStorage.destroySession(session)` and appends the returned `Set-Cookie` header. It does not call `commitSession`, so the session you just deleted is not written back.
+
+```ts
+import { redirect } from "react-router";
+import { getSession } from "~/middleware/session.server";
+
+export async function action({ context }: Route.ActionArgs) {
+	getSession(context).destroy();
+	return redirect("/login");
+}
+```
+
+`destroy()` after `renew()` drops the replacement session and destroys the session id the request started with.
+
+##### Renewing the session id
+
+Call `session.renew()` after a privilege change, such as a successful login, to prevent [session fixation](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#renew-the-session-id-after-any-privilege-level-change). The managed session keeps its data, including flash data and anything you set before or after `renew()`. When the request finishes, the middleware destroys the previous session id and commits a new session.
+
+```ts
+import { redirect } from "react-router";
+import { getSession } from "~/middleware/session.server";
+
+export async function action({ context }: Route.ActionArgs) {
+	let session = getSession(context);
+	session.set("userId", user.id);
+	session.renew();
+	return redirect("/dashboard");
+}
+```
+
+On id-backed session storage (memory, Redis, a database), the previous id is deleted and the new cookie carries a new id. On cookie session storage the id is the cookie itself, so the committed cookie replaces the previous one. Put the new privilege in the session before `renew()` so that cookie value changes.
+
+The `Set-Cookie` from `destroySession` is not sent on renew, because that header expires the cookie. Only the committed session's cookie is sent.
+
+Calling `renew()` after `destroy()` throws.
 
 #### Logger Middleware
 

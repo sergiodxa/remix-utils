@@ -4,6 +4,13 @@
  *
  * The session middleware let's you save a session object in the Router context so you can access it in any loader and ensure you're always working with the same Session instance.
  *
+ * > [!WARNING]
+ * > **v11.** `createSessionMiddleware(sessionStorage, shouldCommit)` keeps the same arguments. `getSession()` still returns one session object for the whole request, and that object still implements React Router's `Session`, so `get`, `set`, `flash`, `unset`, `has`, `id`, `data`, and `isSession()` work as before.
+ * >
+ * > The object is now a managed session. It is not the internal session created by `SessionStorage.getSession`, so referential equality with that internal object no longer holds. Call `session.destroy()` to end the session, or `session.renew()` after a privilege change to issue a new session id. The middleware performs that choice when the request ends instead of always committing the original session. That always-commit behavior is what blocked logout and session-id rotation.
+ * >
+ * > `destroy()` and `renew()` run even when `shouldCommit` returns `false`. `shouldCommit` only applies to an ordinary commit.
+ *
  * ```ts
  * import { createSessionMiddleware } from "remix-utils/middleware/session";
  * ```
@@ -68,6 +75,44 @@
  * });
  * ```
  *
+ * ##### Destroying a session
+ *
+ * Call `session.destroy()` to end the session, for example on logout. When the request finishes, the middleware calls `sessionStorage.destroySession(session)` and appends the returned `Set-Cookie` header. It does not call `commitSession`, so the session you just deleted is not written back.
+ *
+ * ```ts
+ * import { redirect } from "react-router";
+ * import { getSession } from "~/middleware/session.server";
+ *
+ * export async function action({ context }: Route.ActionArgs) {
+ * 	getSession(context).destroy();
+ * 	return redirect("/login");
+ * }
+ * ```
+ *
+ * `destroy()` after `renew()` drops the replacement session and destroys the session id the request started with.
+ *
+ * ##### Renewing the session id
+ *
+ * Call `session.renew()` after a privilege change, such as a successful login, to prevent [session fixation](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#renew-the-session-id-after-any-privilege-level-change). The managed session keeps its data, including flash data and anything you set before or after `renew()`. When the request finishes, the middleware destroys the previous session id and commits a new session.
+ *
+ * ```ts
+ * import { redirect } from "react-router";
+ * import { getSession } from "~/middleware/session.server";
+ *
+ * export async function action({ context }: Route.ActionArgs) {
+ * 	let session = getSession(context);
+ * 	session.set("userId", user.id);
+ * 	session.renew();
+ * 	return redirect("/dashboard");
+ * }
+ * ```
+ *
+ * On id-backed session storage (memory, Redis, a database), the previous id is deleted and the new cookie carries a new id. On cookie session storage the id is the cookie itself, so the committed cookie replaces the previous one. Put the new privilege in the session before `renew()` so that cookie value changes.
+ *
+ * The `Set-Cookie` from `destroySession` is not sent on renew, because that header expires the cookie. Only the committed session's cookie is sent.
+ *
+ * Calling `renew()` after `destroy()` throws.
+ *
  * @author [Sergio Xalambrí](https://sergiodxa.com)
  * @module Middleware/Session
  */
@@ -79,7 +124,7 @@ import type {
 	SessionStorage,
 } from "react-router";
 
-import { createContext } from "react-router";
+import { createContext, createSession } from "react-router";
 import type { MiddlewareGetter } from "./utils.js";
 
 /**
@@ -87,12 +132,23 @@ import type { MiddlewareGetter } from "./utils.js";
  * to manage session data.
  *
  * The session middleware will read the session data from the request cookies,
- * and store it in the context for the rest of the middleware or loaders and
- * actions to use.
+ * and store a managed session in the context for the rest of the middleware
+ * or loaders and actions to use.
  *
- * After the middleware chain is done, the session data will be compared to the
- * initial data, and if it changed, the session will be commited to the storage
- * and a Set-Cookie header will be added to the response.
+ * After the middleware chain is done, the middleware will:
+ *
+ * - Call `sessionStorage.destroySession` and append its `Set-Cookie` header
+ *   when `destroy()` was called. `commitSession` is not called.
+ * - Destroy the previous session id (when one was already stored) and commit
+ *   the replacement session when `renew()` was called.
+ * - Otherwise call `shouldCommit` with the session data from the start of the
+ *   request and the session data now. When it returns `true` (the default),
+ *   the session is committed and a `Set-Cookie` header is added to the response.
+ *
+ * `destroy()` and `renew()` run even when `shouldCommit` returns `false`.
+ *
+ * > [!WARNING]
+ * > **v11.** The `createSessionMiddleware(sessionStorage, shouldCommit)` signature is unchanged. `getSession()` returns a managed session that implements React Router's `Session` and adds `destroy()` and `renew()`. It is a different object from the one `SessionStorage.getSession` created.
  *
  * This middleware also helps implement rolling sessions by setting the session
  * cookie on every response.
@@ -100,7 +156,8 @@ import type { MiddlewareGetter } from "./utils.js";
  * @param sessionStorage The session storage object used by the middleware
  * @param shouldCommit A function that compares the previous and next session data
  * to determine if it changed and needs to be commited. Defaults to a function that always returns true.
- * @returns The session middleware and a function to get the session from the context
+ * Ignored when `destroy()` or `renew()` was called.
+ * @returns The session middleware and a function to get the managed session from the context
  *
  * @example
  * // app/middleware/session.ts
@@ -136,6 +193,22 @@ import type { MiddlewareGetter } from "./utils.js";
  *     cookie: createCookie("session", { domain })
  *   })
  * });
+ *
+ * @example
+ * // Logout destroys the session instead of committing it.
+ * export async function action({ context }: Route.ActionArgs) {
+ *   getSession(context).destroy();
+ *   return redirect("/login");
+ * }
+ *
+ * @example
+ * // Login renews the session id to prevent session fixation.
+ * export async function action({ context }: Route.ActionArgs) {
+ *   let session = getSession(context);
+ *   session.set("userId", user.id);
+ *   session.renew();
+ *   return redirect("/dashboard");
+ * }
  */
 export function createSessionMiddleware<Data = SessionData, FlashData = Data>(
 	sessionStorage:
@@ -143,23 +216,41 @@ export function createSessionMiddleware<Data = SessionData, FlashData = Data>(
 		| createSessionMiddleware.SessionStorageGetter<Data, FlashData>,
 	shouldCommit: createSessionMiddleware.ShouldCommitFunction<Data> = defaultShouldCommit,
 ): createSessionMiddleware.ReturnType<Data, FlashData> {
-	let sessionContext = createContext<Session<Data, FlashData>>();
+	let sessionContext = createContext<createSessionMiddleware.ManagedSession<Data, FlashData>>();
 
 	return [
 		async function middleware({ request, context }, next) {
 			let storage =
 				typeof sessionStorage === "function" ? sessionStorage(request, context) : sessionStorage;
 
-			let session = await storage.getSession(request.headers.get("Cookie"));
+			let { managed, state } = createManagedSession(
+				await storage.getSession(request.headers.get("Cookie")),
+			);
 
-			let initialData = structuredClone(session.data);
+			let initialData = structuredClone(state.current.data);
 
-			context.set(sessionContext, session);
+			context.set(sessionContext, managed);
 
 			let response = await next();
 
-			if (shouldCommit(initialData, structuredClone(session.data))) {
-				response.headers.append("Set-Cookie", await storage.commitSession(session));
+			if (state.destroyed) {
+				response.headers.append("Set-Cookie", await storage.destroySession(state.original));
+				return response;
+			}
+
+			if (state.renewed) {
+				// deleteData runs inside destroySession. Its Set-Cookie expires the
+				// cookie, so it must not be sent: commitSession's cookie is the one
+				// the browser should keep. A session that was never stored has no id.
+				if (state.original.id !== "") {
+					await storage.destroySession(state.original);
+				}
+				response.headers.append("Set-Cookie", await storage.commitSession(state.current));
+				return response;
+			}
+
+			if (shouldCommit(initialData, structuredClone(state.current.data))) {
+				response.headers.append("Set-Cookie", await storage.commitSession(state.current));
 			}
 
 			return response;
@@ -193,10 +284,116 @@ export namespace createSessionMiddleware {
 	 */
 	export type ShouldCommitFunction<Data> = (prev: Partial<Data>, next: Partial<Data>) => boolean;
 
+	/**
+	 * The session stored in the router context for one request.
+	 *
+	 * It implements React Router's `Session` and forwards every read and write
+	 * to the active session. `destroy()` and `renew()` tell the middleware how
+	 * to finish the request.
+	 *
+	 * **v11.** This is the value `getSession()` returns. It is a different
+	 * object from the session `SessionStorage.getSession` created.
+	 */
+	export interface ManagedSession<Data = SessionData, FlashData = Data> extends Session<
+		Data,
+		FlashData
+	> {
+		/**
+		 * Destroy this session when the request ends.
+		 *
+		 * The middleware calls `sessionStorage.destroySession` and appends that
+		 * `Set-Cookie` header. It does not call `commitSession`.
+		 *
+		 * This runs even when `shouldCommit` returns `false`.
+		 *
+		 * Calling `destroy()` after `renew()` drops the renewed session and
+		 * destroys the session id this request started with.
+		 */
+		destroy(): void;
+
+		/**
+		 * Issue a new session id when the request ends, keeping the current data.
+		 *
+		 * Use this after a privilege change (login, impersonation, role change)
+		 * so a session id from before the change cannot be reused.
+		 *
+		 * Reads and writes on this same object stay attached to the replacement
+		 * session, including flash data. The middleware deletes the previous id,
+		 * when one was already stored, and commits the replacement. It does not
+		 * send the `Set-Cookie` header from `destroySession`, because that header
+		 * expires the cookie.
+		 *
+		 * This runs even when `shouldCommit` returns `false`.
+		 *
+		 * @throws If `destroy()` was already called for this request.
+		 */
+		renew(): void;
+	}
+
 	export type ReturnType<Data, FlashData> = [
 		MiddlewareFunction<Response>,
-		MiddlewareGetter<Session<Data, FlashData>>,
+		MiddlewareGetter<ManagedSession<Data, FlashData>>,
 	];
+}
+
+interface SessionRequestState<Data, FlashData> {
+	current: Session<Data, FlashData>;
+	original: Session<Data, FlashData>;
+	destroyed: boolean;
+	renewed: boolean;
+}
+
+function createManagedSession<Data, FlashData>(
+	session: Session<Data, FlashData>,
+): {
+	managed: createSessionMiddleware.ManagedSession<Data, FlashData>;
+	state: SessionRequestState<Data, FlashData>;
+} {
+	let state: SessionRequestState<Data, FlashData> = {
+		current: session,
+		original: session,
+		destroyed: false,
+		renewed: false,
+	};
+
+	let managed: createSessionMiddleware.ManagedSession<Data, FlashData> = {
+		get id() {
+			return state.current.id;
+		},
+		get data() {
+			return state.current.data;
+		},
+		has(name) {
+			return state.current.has(name);
+		},
+		get(name) {
+			return state.current.get(name);
+		},
+		set(name, value) {
+			state.current.set(name, value);
+		},
+		flash(name, value) {
+			state.current.flash(name, value);
+		},
+		unset(name) {
+			state.current.unset(name);
+		},
+		destroy() {
+			state.destroyed = true;
+		},
+		renew() {
+			if (state.destroyed) {
+				throw new Error("Cannot renew a session after it has been destroyed.");
+			}
+
+			// `.data` already stores flash entries under `__flash_<name>__` keys.
+			// Passing that object to `createSession` copies them into the new map.
+			state.current = createSession<Data, FlashData>(structuredClone(state.current.data) as Data);
+			state.renewed = true;
+		},
+	};
+
+	return { managed, state };
 }
 
 function defaultShouldCommit() {

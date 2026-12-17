@@ -5,6 +5,8 @@
 	"exclude": ["src/**/*.test.*"],
 	"compilerOptions": {
 		"outDir": "./build",
+		/* TypeScript 6 defaults rootDir to this directory and would emit build/src. */
+		"rootDir": "./src",
 		"types": ["@types/bun"],
 		"jsx": "react-jsx"
 	}

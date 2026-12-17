@@ -16,7 +16,7 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["@sdxc/crypto@2026.10.21", "@sdxc/result@2026.10.13", "react-router"]
+			"dependencies": ["@sdxc/crypto@2026.12.15", "@sdxc/result@2026.10.13", "react-router"]
 		},
 		{
 			"name": "middleware-batcher",
@@ -122,7 +122,7 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["@sdxc/jwt@2026.10.13", "react-router"]
+			"dependencies": ["@sdxc/jwt@2026.12.15", "react-router"]
 		},
 		{
 			"name": "middleware-logger",
@@ -575,7 +575,7 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["@sdxc/crypto@2026.10.21"]
+			"dependencies": ["@sdxc/crypto@2026.12.15"]
 		},
 		{
 			"name": "honeypot-react",
@@ -606,7 +606,7 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["@sdxc/crypto@2026.10.21", "@sdxc/result@2026.10.13", "react-router"]
+			"dependencies": ["@sdxc/crypto@2026.12.15", "@sdxc/result@2026.10.13", "react-router"]
 		},
 		{
 			"name": "csrf-react",

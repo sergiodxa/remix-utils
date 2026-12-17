@@ -24,6 +24,13 @@
  * }
  * ```
  *
+ * Pass React Router's `NavigateOptions` as the second argument to control that client-side navigation. This includes `viewTransition`, `replace`, and `preventScrollReset`.
+ *
+ * ```tsx
+ * let ref = useRef<HTMLDivElement>(null);
+ * useDelegatedAnchors(ref, { viewTransition: true });
+ * ```
+ *
  * ---
  *
  *
@@ -53,13 +60,21 @@
  * }
  * ```
  *
+ * `PrefetchPageAnchors` accepts the same navigate options and forwards them to every delegated anchor.
+ *
+ * ```tsx
+ * <PrefetchPageAnchors options={{ viewTransition: true }}>
+ * 	<article dangerouslySetInnerHTML={{ __html: content }} />
+ * </PrefetchPageAnchors>
+ * ```
+ *
  * Now you can see in your DevTools that when the user hovers an anchor it will prefetch it, and when the user clicks it will do a client-side navigation.
  *
  * @author [Sergio Xalambrí](https://sergiodxa.com)
  * @module Hook/Use Delegated Anchors
  */
 import * as React from "react";
-import { PrefetchPageLinks, useNavigate } from "react-router";
+import { type NavigateOptions, PrefetchPageLinks, useNavigate } from "react-router";
 
 const context = React.createContext(false);
 
@@ -70,9 +85,15 @@ export function isLinkEvent(event: MouseEvent) {
 	return;
 }
 
-export function useDelegatedAnchors(nodeRef: React.RefObject<HTMLElement | null>) {
+export function useDelegatedAnchors(
+	nodeRef: React.RefObject<HTMLElement | null>,
+	options?: NavigateOptions,
+) {
 	let navigate = useNavigate();
 	let hasParentPrefetch = React.useContext(context);
+	// A fresh `{ viewTransition: true }` each render should not tear down the listener.
+	let optionsRef = React.useRef(options);
+	optionsRef.current = options;
 
 	React.useEffect(() => {
 		// if you call useDelegatedAnchors as a children of a PrefetchPageAnchors
@@ -99,20 +120,26 @@ export function useDelegatedAnchors(nodeRef: React.RefObject<HTMLElement | null>
 			if (anchor.hasAttribute("download")) return;
 
 			let { pathname, search, hash } = anchor;
-			navigate({ pathname, search, hash });
+			navigate({ pathname, search, hash }, optionsRef.current);
 
 			event.preventDefault();
 		}
 	}, [hasParentPrefetch, navigate, nodeRef]);
 }
 
-export function PrefetchPageAnchors({ children }: { children: React.ReactNode }) {
+export function PrefetchPageAnchors({
+	children,
+	options,
+}: {
+	children: React.ReactNode;
+	options?: NavigateOptions;
+}) {
 	let nodeRef = React.useRef<HTMLDivElement>(null);
 	let [page, setPage] = React.useState<null | string>(null);
 	let hasParentPrefetch = React.useContext(context);
 
 	// prefetch is useless without delegated anchors, so we enable it
-	useDelegatedAnchors(nodeRef);
+	useDelegatedAnchors(nodeRef, options);
 
 	React.useEffect(() => {
 		if (hasParentPrefetch) return;

@@ -1,10 +1,145 @@
-import { afterAll, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { createRoutesStub, Outlet } from "react-router";
-import { PrefetchPageAnchors } from "./use-delegated-anchors.js";
+import { type ReactElement, useRef, useState } from "react";
+import {
+	type NavigateOptions,
+	Outlet,
+	RouterProvider,
+	createMemoryRouter,
+	createRoutesStub,
+} from "react-router";
+import { PrefetchPageAnchors, useDelegatedAnchors } from "./use-delegated-anchors.js";
 
 const navigate = mock();
+
+describe("useDelegatedAnchors navigate options", () => {
+	beforeAll(() => {
+		GlobalRegistrator.register({ url: "http://localhost:3000/" });
+	});
+
+	afterEach(() => {
+		cleanup();
+	});
+
+	afterAll(async () => {
+		await GlobalRegistrator.unregister();
+	});
+
+	test("forwards { viewTransition: true } to navigate()", () => {
+		let { navigate: navigateSpy, getByRole } = renderDelegatedAnchors({ viewTransition: true });
+
+		fireEvent.click(getByRole("link", { name: "Some link" }));
+
+		expect(navigateSpy).toHaveBeenCalledTimes(1);
+		expect(navigateSpy).toHaveBeenCalledWith(
+			{ pathname: "/link", search: "?query=string", hash: "#hash" },
+			expect.objectContaining({ viewTransition: true }),
+		);
+	});
+
+	test("forwards replace and preventScrollReset to navigate()", () => {
+		let { navigate: navigateSpy, getByRole } = renderDelegatedAnchors({
+			replace: true,
+			preventScrollReset: true,
+		});
+
+		fireEvent.click(getByRole("link", { name: "Some link" }));
+
+		expect(navigateSpy).toHaveBeenCalledWith(
+			{ pathname: "/link", search: "?query=string", hash: "#hash" },
+			expect.objectContaining({ replace: true, preventScrollReset: true }),
+		);
+	});
+
+	test("omits navigate options when none are passed", () => {
+		let { navigate: navigateSpy, getByRole } = renderDelegatedAnchors();
+
+		fireEvent.click(getByRole("link", { name: "Some link" }));
+
+		expect(navigateSpy).toHaveBeenCalledTimes(1);
+		let options = navigateSpy.mock.calls[0]?.[1];
+		expect(options).not.toHaveProperty("viewTransition");
+		expect(options).not.toHaveProperty("replace");
+		expect(options).not.toHaveProperty("preventScrollReset");
+	});
+
+	test("reads the latest options without re-subscribing the click listener", () => {
+		let { navigate: navigateSpy, getByRole, container } = renderRouter(<LatestOptions />);
+		let node = container.querySelector("div");
+		if (!node) throw new Error("Missing delegated anchors node");
+		let addEventListener = spyOn(node, "addEventListener");
+
+		fireEvent.click(getByRole("button", { name: "Update" }));
+
+		expect(addEventListener).not.toHaveBeenCalled();
+
+		fireEvent.click(getByRole("link", { name: "Some link" }));
+
+		expect(navigateSpy).toHaveBeenCalledWith(
+			{ pathname: "/link", search: "", hash: "" },
+			expect.objectContaining({ replace: true }),
+		);
+		expect(navigateSpy.mock.calls[0]?.[1]).not.toHaveProperty("viewTransition");
+	});
+
+	test("forwards options from PrefetchPageAnchors to navigate()", () => {
+		let { navigate: navigateSpy, getByRole } = renderRouter(
+			<PrefetchPageAnchors options={{ viewTransition: true, replace: true }}>
+				<a href="/link?query=string#hash">Some link</a>
+			</PrefetchPageAnchors>,
+		);
+
+		fireEvent.click(getByRole("link", { name: "Some link" }));
+
+		expect(navigateSpy).toHaveBeenCalledWith(
+			{ pathname: "/link", search: "?query=string", hash: "#hash" },
+			expect.objectContaining({ viewTransition: true, replace: true }),
+		);
+	});
+});
+
+function renderDelegatedAnchors(options?: NavigateOptions) {
+	return renderRouter(<DelegatedAnchors options={options} href="/link?query=string#hash" />);
+}
+
+function renderRouter(ui: ReactElement) {
+	let router = createMemoryRouter(
+		[
+			{ path: "/", Component: () => ui },
+			{ path: "/link", Component: () => <h1>Destination</h1> },
+		],
+		{ initialEntries: ["/"] },
+	);
+	let navigateSpy = spyOn(router, "navigate").mockResolvedValue(undefined);
+	let view = render(<RouterProvider router={router} />);
+	return { navigate: navigateSpy, router, ...view };
+}
+
+function DelegatedAnchors({ options, href }: { options?: NavigateOptions; href: string }) {
+	let ref = useRef<HTMLDivElement>(null);
+	useDelegatedAnchors(ref, options);
+	return (
+		<div ref={ref}>
+			<a href={href}>Some link</a>
+		</div>
+	);
+}
+
+function LatestOptions() {
+	let ref = useRef<HTMLDivElement>(null);
+	let [options, setOptions] = useState<NavigateOptions>({ viewTransition: true });
+	useDelegatedAnchors(ref, options);
+	return (
+		<div ref={ref}>
+			<button type="button" onClick={() => setOptions({ replace: true })}>
+				Update
+			</button>
+			<a href="/link">Some link</a>
+		</div>
+	);
+}
 
 // biome-ignore lint/suspicious/noSkippedTests: Test pass with happy-dom but using it globally breaks other tests, so we skip it for now
 describe.skip(PrefetchPageAnchors.name, () => {
