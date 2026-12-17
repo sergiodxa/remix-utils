@@ -114,8 +114,7 @@ export namespace createSingletonMiddleware {
 		instantiator(request: Request, context: Readonly<RouterContextProvider>): T;
 	}
 
-	/** Reads a value this middleware stored in the router context. */
-	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
+	export type MiddlewareGetter<T> = import("./utils.js").MiddlewareGetter<T>;
 
 	export type ReturnType<T> = [MiddlewareFunction<Response>, MiddlewareGetter<T>];
 }

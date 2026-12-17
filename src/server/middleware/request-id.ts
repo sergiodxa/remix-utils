@@ -119,8 +119,7 @@ export namespace createRequestIDMiddleware {
 		generator?(): string;
 	}
 
-	/** Reads a value this middleware stored in the router context. */
-	export type MiddlewareGetter<T> = (context: Readonly<RouterContextProvider>) => T;
+	export type MiddlewareGetter<T> = import("./utils.js").MiddlewareGetter<T>;
 
 	export type ReturnType = [MiddlewareFunction<Response>, MiddlewareGetter<string>];
 }
