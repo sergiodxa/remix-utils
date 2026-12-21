@@ -281,7 +281,7 @@
 		"@types/bun": "^1.4.5",
 		"@types/react": "^19.3.4",
 		"intl-parse-accept-language": "^1.0.0",
-		"msw": "^2.15.0",
+		"msw": "^3.0.11",
 		"oxfmt": "^0.83.0",
 		"oxlint": "^1.98.0",
 		"react": "^19.3.1",
