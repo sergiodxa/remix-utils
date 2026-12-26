@@ -345,6 +345,12 @@ describe("CSRF", () => {
 		await expect(limited.validate(formData, headers)).resolves.toBeUndefined();
 	});
 
+	test("throws RangeError for an invalid maxBodySize", () => {
+		expect(() => new CSRF({ cookie, maxBodySize: -1 })).toThrow(RangeError);
+		expect(() => new CSRF({ cookie, maxBodySize: Number.NaN })).toThrow(RangeError);
+		expect(() => new CSRF({ cookie, maxBodySize: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+	});
+
 	test("uses the default 1 MiB max body size", async () => {
 		let token = await csrf.generate();
 		let request = new Request("http://remix.utils/", {

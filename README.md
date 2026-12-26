@@ -1113,6 +1113,33 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 ```
 
+### readFormData
+
+> [!NOTE]
+> Install using `bunx shadcn@latest add @remix-utils/read-form-data`.
+
+`readFormData` parses a request as `FormData` without buffering more than `maxBodySize` bytes. `Request#formData()` buffers the whole body before returning, so a request with no `Content-Length` (a `Transfer-Encoding: chunked` body) can grow the process without bound.
+
+```ts
+import { BodyTooLargeError, readFormData } from "remix-utils/read-form-data";
+
+export async function action({ request }: Route.ActionArgs) {
+	try {
+		let formData = await readFormData(request.clone(), { maxBodySize: 1024 * 1024 });
+		// use formData, the original request body is still unread
+	} catch (error) {
+		if (error instanceof BodyTooLargeError) {
+			return new Response("Payload Too Large", { status: 413 });
+		}
+		throw error;
+	}
+}
+```
+
+The default limit is 1 MiB. Pass `request.clone()` when later handlers still need to read the original request body. If `maxBodySize` is negative or not a finite number, `readFormData` throws a `RangeError`. If `request.signal` is already aborted, or aborts while the body is being read, the promise rejects with `request.signal.reason`.
+
+CSRF validation and the Honeypot middleware use this helper internally.
+
 ### Responses
 
 > [!NOTE]

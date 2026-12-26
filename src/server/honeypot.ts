@@ -180,6 +180,12 @@ export class Honeypot {
 	protected config: HoneypotConfig;
 
 	constructor(config: HoneypotConfig = {}) {
+		if (
+			config.maxBodySize !== undefined &&
+			(!Number.isFinite(config.maxBodySize) || config.maxBodySize < 0)
+		) {
+			throw new RangeError("maxBodySize must be a finite number greater than or equal to 0.");
+		}
 		this.config = config;
 	}
 

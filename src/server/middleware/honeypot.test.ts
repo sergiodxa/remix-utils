@@ -278,5 +278,14 @@ describe(createHoneypotMiddleware, () => {
 
 		expect(response.json()).resolves.toBeNull();
 		expect(request.bodyUsed).toBe(false);
+		expect((await request.formData()).get(inputProps.nameFieldName)).toBe("");
+	});
+
+	test("throws RangeError for an invalid maxBodySize", () => {
+		expect(() => createHoneypotMiddleware({ maxBodySize: -1 })).toThrow(RangeError);
+		expect(() => createHoneypotMiddleware({ maxBodySize: Number.NaN })).toThrow(RangeError);
+		expect(() => createHoneypotMiddleware({ maxBodySize: Number.POSITIVE_INFINITY })).toThrow(
+			RangeError,
+		);
 	});
 });

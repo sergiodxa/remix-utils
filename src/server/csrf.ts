@@ -181,12 +181,7 @@ import { isFailure, unwrap } from "@sdxc/result";
 import type { Cookie } from "react-router";
 import { randomString } from "../common/crypto.js";
 import { getHeaders } from "./get-headers.js";
-import {
-	BodyTooLargeError,
-	DEFAULT_MAX_BODY_SIZE,
-	readFormData,
-	resolveMaxBodySize,
-} from "./read-form-data.js";
+import { BodyTooLargeError, DEFAULT_MAX_BODY_SIZE, readFormData } from "./read-form-data.js";
 
 export type CSRFErrorCode =
 	| "missing_token_in_cookie"
@@ -240,7 +235,10 @@ export class CSRF {
 		this.cookie = options.cookie;
 		this.formDataKey = options.formDataKey ?? "csrf";
 		this.secret = options.secret;
-		this.maxBodySize = resolveMaxBodySize(options.maxBodySize);
+		this.maxBodySize = options.maxBodySize ?? DEFAULT_MAX_BODY_SIZE;
+		if (!Number.isFinite(this.maxBodySize) || this.maxBodySize < 0) {
+			throw new RangeError("maxBodySize must be a finite number greater than or equal to 0.");
+		}
 	}
 
 	/**
@@ -355,7 +353,7 @@ export class CSRF {
 	private async readBody(data: FormData | Request) {
 		if (data instanceof FormData) return data;
 		try {
-			return await readFormData(data, this.maxBodySize);
+			return await readFormData(data.clone(), { maxBodySize: this.maxBodySize });
 		} catch (error) {
 			if (error instanceof BodyTooLargeError) {
 				throw new CSRFError("body_too_large", "Request body is too large.");

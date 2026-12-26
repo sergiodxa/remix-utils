@@ -101,14 +101,14 @@
 import type { MiddlewareFunction } from "react-router";
 import type { HoneypotConfig, HoneypotInputProps } from "../honeypot.js";
 import { Honeypot, SpamError } from "../honeypot.js";
-import { BodyTooLargeError, readFormData, resolveMaxBodySize } from "../read-form-data.js";
+import { BodyTooLargeError, DEFAULT_MAX_BODY_SIZE, readFormData } from "../read-form-data.js";
 
 export function createHoneypotMiddleware({
 	onSpam,
 	...options
 }: createHoneypotMiddleware.Options = {}): createHoneypotMiddleware.ReturnType {
 	let honeypot = new Honeypot(options);
-	let maxBodySize = resolveMaxBodySize(options.maxBodySize);
+	let maxBodySize = options.maxBodySize ?? DEFAULT_MAX_BODY_SIZE;
 
 	return [
 		async function middleware({ request }, next) {
@@ -119,7 +119,7 @@ export function createHoneypotMiddleware({
 			if (!isFormData(request)) return await next();
 
 			try {
-				let formData = await readFormData(request, maxBodySize);
+				let formData = await readFormData(request.clone(), { maxBodySize });
 				await honeypot.check(formData);
 			} catch (error) {
 				// Oversized bodies are rejected before the spam check. This is not

@@ -1,23 +1,31 @@
 import { describe, expect, test } from "bun:test";
-import {
-	BodyTooLargeError,
-	DEFAULT_MAX_BODY_SIZE,
-	readFormData,
-	resolveMaxBodySize,
-} from "./read-form-data.js";
+import { BodyTooLargeError, DEFAULT_MAX_BODY_SIZE, readFormData } from "./read-form-data.js";
 
 describe(readFormData, () => {
-	test("parses urlencoded form data and leaves the original request unread", async () => {
+	test("parses urlencoded form data using the options object", async () => {
 		let request = new Request("http://remix.utils/", {
 			method: "POST",
 			headers: { "content-type": "application/x-www-form-urlencoded" },
 			body: "csrf=token&name=value",
 		});
 
-		let formData = await readFormData(request, 1024);
+		let formData = await readFormData(request, { maxBodySize: 1024 });
 
 		expect(formData.get("csrf")).toBe("token");
 		expect(formData.get("name")).toBe("value");
+		expect(request.bodyUsed).toBe(true);
+	});
+
+	test("leaves a cloned request unread for later handlers", async () => {
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: "csrf=token&name=value",
+		});
+
+		let formData = await readFormData(request.clone(), { maxBodySize: 1024 });
+
+		expect(formData.get("csrf")).toBe("token");
 		expect(request.bodyUsed).toBe(false);
 		expect((await request.formData()).get("csrf")).toBe("token");
 	});
@@ -32,12 +40,47 @@ describe(readFormData, () => {
 			body,
 		});
 
-		let formData = await readFormData(request, 1024);
+		let formData = await readFormData(request, { maxBodySize: 1024 });
 		let file = formData.get("file");
 
 		expect(formData.get("csrf")).toBe("token");
 		expect(file).toBeInstanceOf(File);
 		expect(file instanceof File ? file.name : null).toBe("note.txt");
+	});
+
+	test("uses the default 1 MiB max body size", async () => {
+		expect(DEFAULT_MAX_BODY_SIZE).toBe(1024 * 1024);
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				"content-type": "application/x-www-form-urlencoded",
+				"content-length": String(DEFAULT_MAX_BODY_SIZE + 1),
+			},
+			body: "csrf=token",
+		});
+
+		await expect(readFormData(request)).rejects.toBeInstanceOf(BodyTooLargeError);
+	});
+
+	test("exposes maxBodySize on BodyTooLargeError", async () => {
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				"content-type": "application/x-www-form-urlencoded",
+				"content-length": "4096",
+			},
+			body: "csrf=token",
+		});
+
+		try {
+			await readFormData(request, { maxBodySize: 1024 });
+			throw new Error("Expected BodyTooLargeError");
+		} catch (error) {
+			expect(error).toBeInstanceOf(BodyTooLargeError);
+			expect((error as BodyTooLargeError).maxBodySize).toBe(1024);
+			expect((error as BodyTooLargeError).message).toBe("Request body is too large.");
+		}
 	});
 
 	test("rejects an oversized Content-Length without consuming the body", async () => {
@@ -50,7 +93,9 @@ describe(readFormData, () => {
 			body: "csrf=token",
 		});
 
-		await expect(readFormData(request, 1024)).rejects.toBeInstanceOf(BodyTooLargeError);
+		await expect(readFormData(request, { maxBodySize: 1024 })).rejects.toBeInstanceOf(
+			BodyTooLargeError,
+		);
 		expect(request.bodyUsed).toBe(false);
 	});
 
@@ -71,7 +116,9 @@ describe(readFormData, () => {
 			duplex: "half",
 		});
 
-		await expect(readFormData(request, 1024)).rejects.toBeInstanceOf(BodyTooLargeError);
+		await expect(readFormData(request, { maxBodySize: 1024 })).rejects.toBeInstanceOf(
+			BodyTooLargeError,
+		);
 	});
 
 	test("ignores an invalid Content-Length and counts streamed bytes", async () => {
@@ -84,19 +131,65 @@ describe(readFormData, () => {
 			body: `csrf=token&padding=${"a".repeat(2048)}`,
 		});
 
-		await expect(readFormData(request, 1024)).rejects.toBeInstanceOf(BodyTooLargeError);
-	});
-});
-
-describe(resolveMaxBodySize, () => {
-	test("defaults to 1 MiB", () => {
-		expect(resolveMaxBodySize(undefined)).toBe(DEFAULT_MAX_BODY_SIZE);
-		expect(DEFAULT_MAX_BODY_SIZE).toBe(1024 * 1024);
+		await expect(readFormData(request, { maxBodySize: 1024 })).rejects.toBeInstanceOf(
+			BodyTooLargeError,
+		);
 	});
 
-	test("falls back to the default for invalid values", () => {
-		expect(resolveMaxBodySize(Number.NaN)).toBe(DEFAULT_MAX_BODY_SIZE);
-		expect(resolveMaxBodySize(Number.POSITIVE_INFINITY)).toBe(DEFAULT_MAX_BODY_SIZE);
-		expect(resolveMaxBodySize(-1)).toBe(DEFAULT_MAX_BODY_SIZE);
+	test.each([
+		["negative", -1],
+		["NaN", Number.NaN],
+		["Infinity", Number.POSITIVE_INFINITY],
+	])("throws RangeError for %s maxBodySize", async (_label, maxBodySize) => {
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: "csrf=token",
+		});
+
+		await expect(readFormData(request, { maxBodySize })).rejects.toBeInstanceOf(RangeError);
+	});
+
+	test("rejects when request.signal is already aborted", async () => {
+		let controller = new AbortController();
+		let reason = new Error("already aborted");
+		controller.abort(reason);
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: "csrf=token",
+			signal: controller.signal,
+		});
+
+		await expect(readFormData(request, { maxBodySize: 1024 })).rejects.toBe(reason);
+	});
+
+	test("rejects promptly when request.signal aborts mid-stream", async () => {
+		let abortController = new AbortController();
+		let reason = new Error("aborted mid-stream");
+		let encoder = new TextEncoder();
+		let pullCount = 0;
+
+		let body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				pullCount += 1;
+				if (pullCount === 1) {
+					controller.enqueue(encoder.encode("csrf=token&"));
+					return;
+				}
+				abortController.abort(reason);
+			},
+		});
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body,
+			duplex: "half",
+			signal: abortController.signal,
+		});
+
+		await expect(readFormData(request, { maxBodySize: 1024 })).rejects.toBe(reason);
 	});
 });

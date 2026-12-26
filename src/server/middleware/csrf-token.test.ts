@@ -90,6 +90,8 @@ describe(createCsrfTokenMiddleware, () => {
 
 		let response2 = await runMiddleware(middleware, { request: request2 });
 		expect(response2.status).toBe(200);
+		expect(request2.bodyUsed).toBe(false);
+		expect((await request2.formData()).get("csrf")).toBe(token);
 	});
 
 	test("rejects POST request without CSRF token", async () => {
@@ -509,6 +511,16 @@ describe(createCsrfTokenMiddleware, () => {
 
 		let response2 = await runMiddleware(middleware, { request: request2 });
 		expect(response2.status).toBe(200);
+	});
+
+	test("throws RangeError for an invalid maxBodySize", () => {
+		expect(() => createCsrfTokenMiddleware({ cookie, maxBodySize: -1 })).toThrow(RangeError);
+		expect(() => createCsrfTokenMiddleware({ cookie, maxBodySize: Number.NaN })).toThrow(
+			RangeError,
+		);
+		expect(() =>
+			createCsrfTokenMiddleware({ cookie, maxBodySize: Number.POSITIVE_INFINITY }),
+		).toThrow(RangeError);
 	});
 
 	test("answers 413 for a form body larger than maxBodySize", async () => {

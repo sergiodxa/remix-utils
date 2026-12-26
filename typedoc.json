@@ -12,7 +12,6 @@
 		"./src/**/*.test.ts",
 		"./src/react/handle-conventions.ts",
 		"./src/server/get-headers.ts",
-		"./src/server/read-form-data.ts",
 		"./src/server/middleware/test-helper.ts",
 		"./src/server/middleware/utils.ts"
 	],
