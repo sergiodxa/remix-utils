@@ -146,6 +146,10 @@
 			"types": "./build/server/preload-route-assets.d.ts",
 			"default": "./build/server/preload-route-assets.js"
 		},
+		"./read-form-data": {
+			"types": "./build/server/read-form-data.d.ts",
+			"default": "./build/server/read-form-data.js"
+		},
 		"./redirect-back": {
 			"types": "./build/server/redirect-back.d.ts",
 			"default": "./build/server/redirect-back.js"

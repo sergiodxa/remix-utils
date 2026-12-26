@@ -107,7 +107,7 @@
 				}
 			],
 			"dependencies": ["react-router"],
-			"registryDependencies": ["honeypot-server"]
+			"registryDependencies": ["honeypot-server", "read-form-data"]
 		},
 		{
 			"name": "middleware-jwk-auth",
@@ -316,6 +316,16 @@
 				}
 			],
 			"dependencies": ["react-router"]
+		},
+		{
+			"name": "read-form-data",
+			"type": "registry:lib",
+			"files": [
+				{
+					"path": "src/server/read-form-data.ts",
+					"type": "registry:lib"
+				}
+			]
 		},
 		{
 			"name": "redirect-back",
@@ -564,7 +574,8 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["@sdxc/crypto@2026.12.15"]
+			"dependencies": ["@sdxc/crypto@2026.12.15"],
+			"registryDependencies": ["read-form-data"]
 		},
 		{
 			"name": "honeypot-react",
@@ -595,7 +606,8 @@
 					"type": "registry:lib"
 				}
 			],
-			"dependencies": ["@sdxc/crypto@2026.12.15", "@sdxc/result@2026.10.13", "react-router"]
+			"dependencies": ["@sdxc/crypto@2026.12.15", "@sdxc/result@2026.10.13", "react-router"],
+			"registryDependencies": ["read-form-data"]
 		},
 		{
 			"name": "csrf-react",

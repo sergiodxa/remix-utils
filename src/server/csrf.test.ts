@@ -180,4 +180,191 @@ describe("CSRF", () => {
 		expect(token).toBe(originalToken);
 		expect(cookieHeader).toBe(null);
 	});
+
+	test("accepts a urlencoded request body within the configured max body size", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 1024 });
+		let token = await limited.generate();
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+			},
+			body: `csrf=${encodeURIComponent(token)}`,
+		});
+
+		await expect(limited.validate(request)).resolves.toBeUndefined();
+		expect(request.bodyUsed).toBe(false);
+		expect((await request.formData()).get("csrf")).toBe(token);
+	});
+
+	test("accepts a multipart request body within the configured max body size", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 1024 });
+		let token = await limited.generate();
+
+		let formData = new FormData();
+		formData.set("csrf", token);
+		formData.set("file", new File(["hello"], "note.txt"));
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: { cookie: await cookie.serialize(token) },
+			body: formData,
+		});
+
+		await expect(limited.validate(request)).resolves.toBeUndefined();
+	});
+
+	test("rejects a request body larger than the configured max body size", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 1024 });
+		let token = await limited.generate();
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+			},
+			body: `csrf=${token}&padding=${"a".repeat(4096)}`,
+		});
+
+		await expect(limited.validate(request)).rejects.toThrow(
+			new CSRFError("body_too_large", "Request body is too large."),
+		);
+	});
+
+	test("rejects an oversized Content-Length before reading the body", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 1024 });
+		let token = await limited.generate();
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+				"content-length": "4096",
+			},
+			body: `csrf=${encodeURIComponent(token)}`,
+		});
+
+		await expect(limited.validate(request)).rejects.toThrow(
+			new CSRFError("body_too_large", "Request body is too large."),
+		);
+		expect(request.bodyUsed).toBe(false);
+	});
+
+	test("rejects a chunked request body larger than the configured max body size", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 1024 });
+		let token = await limited.generate();
+		let encoder = new TextEncoder();
+
+		let body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode(`csrf=${token}&`));
+				for (let index = 0; index < 8; index++) {
+					controller.enqueue(encoder.encode(`padding=${"a".repeat(1024)}&`));
+				}
+				controller.close();
+			},
+		});
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+			},
+			body,
+			duplex: "half",
+		});
+
+		await expect(limited.validate(request)).rejects.toThrow(
+			new CSRFError("body_too_large", "Request body is too large."),
+		);
+	});
+
+	test("rejects a chunked body that lies about a small Content-Length", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 1024 });
+		let token = await limited.generate();
+		let encoder = new TextEncoder();
+
+		let body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode(`csrf=${token}&padding=${"a".repeat(4096)}`));
+				controller.close();
+			},
+		});
+
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+				"content-length": "16",
+			},
+			body,
+			duplex: "half",
+		});
+
+		await expect(limited.validate(request)).rejects.toThrow(
+			new CSRFError("body_too_large", "Request body is too large."),
+		);
+	});
+
+	test("accepts a body whose size equals maxBodySize", async () => {
+		let token = await csrf.generate();
+		let prefix = `csrf=${encodeURIComponent(token)}&pad=`;
+		let body = `${prefix}${"a".repeat(64 - prefix.length)}`;
+		expect(new TextEncoder().encode(body).byteLength).toBe(64);
+
+		let limited = new CSRF({ cookie, maxBodySize: 64 });
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+			},
+			body,
+		});
+
+		await expect(limited.validate(request)).resolves.toBeUndefined();
+	});
+
+	test("does not apply maxBodySize when validating already parsed FormData", async () => {
+		let limited = new CSRF({ cookie, maxBodySize: 8 });
+		let token = await limited.generate();
+
+		let headers = new Headers({
+			cookie: await cookie.serialize(token),
+		});
+		let formData = new FormData();
+		formData.set("csrf", token);
+		formData.set("padding", "a".repeat(4096));
+
+		await expect(limited.validate(formData, headers)).resolves.toBeUndefined();
+	});
+
+	test("throws RangeError for an invalid maxBodySize", () => {
+		expect(() => new CSRF({ cookie, maxBodySize: -1 })).toThrow(RangeError);
+		expect(() => new CSRF({ cookie, maxBodySize: Number.NaN })).toThrow(RangeError);
+		expect(() => new CSRF({ cookie, maxBodySize: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+	});
+
+	test("uses the default 1 MiB max body size", async () => {
+		let token = await csrf.generate();
+		let request = new Request("http://remix.utils/", {
+			method: "POST",
+			headers: {
+				cookie: await cookie.serialize(token),
+				"content-type": "application/x-www-form-urlencoded",
+				"content-length": String(1024 * 1024 + 1),
+			},
+			body: `csrf=${encodeURIComponent(token)}`,
+		});
+
+		await expect(csrf.validate(request)).rejects.toThrow(
+			new CSRFError("body_too_large", "Request body is too large."),
+		);
+	});
 });
