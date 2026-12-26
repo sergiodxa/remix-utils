@@ -104,6 +104,10 @@
 				{
 					"path": "src/server/middleware/honeypot.ts",
 					"type": "registry:lib"
+				},
+				{
+					"path": "src/server/read-form-data.ts",
+					"type": "registry:lib"
 				}
 			],
 			"dependencies": ["react-router"],
@@ -562,6 +566,10 @@
 				{
 					"path": "src/server/honeypot.ts",
 					"type": "registry:lib"
+				},
+				{
+					"path": "src/server/read-form-data.ts",
+					"type": "registry:lib"
 				}
 			],
 			"dependencies": ["@sdxc/crypto@2026.12.15"]
@@ -592,6 +600,10 @@
 				},
 				{
 					"path": "src/server/get-headers.ts",
+					"type": "registry:lib"
+				},
+				{
+					"path": "src/server/read-form-data.ts",
 					"type": "registry:lib"
 				}
 			],

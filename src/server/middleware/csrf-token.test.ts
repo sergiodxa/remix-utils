@@ -510,4 +510,87 @@ describe(createCsrfTokenMiddleware, () => {
 		let response2 = await runMiddleware(middleware, { request: request2 });
 		expect(response2.status).toBe(200);
 	});
+
+	test("answers 413 for a form body larger than maxBodySize", async () => {
+		let [middleware] = createCsrfTokenMiddleware({ cookie, maxBodySize: 1024 });
+
+		let next = mock(async () => new Response("ok"));
+
+		let request = new Request("https://remix.utils", {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: `csrf=${"a".repeat(4096)}`,
+		});
+
+		let response = await runMiddleware(middleware, { request, next });
+
+		expect(response.status).toBe(413);
+		expect(next).not.toHaveBeenCalled();
+	});
+
+	test("answers 413 for an oversized Content-Length without calling onInvalidToken", async () => {
+		let onInvalidToken = mock(() => new Response("custom", { status: 418 }));
+		let [middleware] = createCsrfTokenMiddleware({
+			cookie,
+			maxBodySize: 1024,
+			onInvalidToken,
+		});
+		let next = mock(async () => new Response("ok"));
+
+		let request = new Request("https://remix.utils", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/x-www-form-urlencoded",
+				"Content-Length": "4096",
+			},
+			body: "csrf=token",
+		});
+
+		let response = await runMiddleware(middleware, { request, next });
+
+		expect(response.status).toBe(413);
+		expect(onInvalidToken).not.toHaveBeenCalled();
+		expect(next).not.toHaveBeenCalled();
+	});
+
+	test("answers 413 for a chunked multipart body larger than maxBodySize", async () => {
+		let [middleware] = createCsrfTokenMiddleware({ cookie, maxBodySize: 256 });
+		let next = mock(async () => new Response("ok"));
+		let encoder = new TextEncoder();
+		let boundary = "----boundary";
+
+		let body = new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(
+					encoder.encode(
+						[
+							`------${boundary}`,
+							'Content-Disposition: form-data; name="csrf"',
+							"",
+							"token",
+							`------${boundary}`,
+							'Content-Disposition: form-data; name="padding"',
+							"",
+							"a".repeat(1024),
+							`------${boundary}--`,
+							"",
+						].join("\r\n"),
+					),
+				);
+				controller.close();
+			},
+		});
+
+		let request = new Request("https://remix.utils", {
+			method: "POST",
+			headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+			body,
+			duplex: "half",
+		});
+
+		let response = await runMiddleware(middleware, { request, next });
+
+		expect(response.status).toBe(413);
+		expect(next).not.toHaveBeenCalled();
+	});
 });

@@ -18,6 +18,7 @@
  * 	validFromFieldName: "from__confirm", // Optional timestamp field for validation
  * 	encryptionSeed: undefined, // Unique seed for encryption (recommended for extra security)
  * 	strict: false, // true to throw SpamError when honeypot fields are missing
+ * 	maxBodySize: 1024 * 1024, // reject form bodies larger than 1 MiB with 413
  *
  * 	onSpam(error) {
  * 		// Handle SpamError here and return a Response
@@ -78,7 +79,7 @@
  * }
  * ```
  *
- * For requests with a body (e.g., POST, PUT, DELETE) and a content type of `application/x-www-form-urlencoded` or `multipart/form-data`, the middleware validates the honeypot fields. If the request passes the honeypot check, it proceeds to the action handler. If the honeypot check fails, the `onSpam` handler is invoked, allowing you to handle spam requests appropriately.
+ * For requests with a body (e.g., POST, PUT, DELETE) and a content type of `application/x-www-form-urlencoded` or `multipart/form-data`, the middleware validates the honeypot fields. If the request passes the honeypot check, it proceeds to the action handler. If the honeypot check fails, the `onSpam` handler is invoked, allowing you to handle spam requests appropriately. Form bodies larger than `maxBodySize` (1 MiB by default) are rejected with a 413 Payload Too Large response.
  *
  * In your action handlers, you can process the form data as usual, without worrying about spam checks—they are already handled by the middleware:
  *
@@ -100,12 +101,14 @@
 import type { MiddlewareFunction } from "react-router";
 import type { HoneypotConfig, HoneypotInputProps } from "../honeypot.js";
 import { Honeypot, SpamError } from "../honeypot.js";
+import { BodyTooLargeError, readFormData, resolveMaxBodySize } from "../read-form-data.js";
 
 export function createHoneypotMiddleware({
 	onSpam,
 	...options
 }: createHoneypotMiddleware.Options = {}): createHoneypotMiddleware.ReturnType {
 	let honeypot = new Honeypot(options);
+	let maxBodySize = resolveMaxBodySize(options.maxBodySize);
 
 	return [
 		async function middleware({ request }, next) {
@@ -116,9 +119,14 @@ export function createHoneypotMiddleware({
 			if (!isFormData(request)) return await next();
 
 			try {
-				let formData = await request.clone().formData();
+				let formData = await readFormData(request, maxBodySize);
 				await honeypot.check(formData);
 			} catch (error) {
+				// Oversized bodies are rejected before the spam check. This is not
+				// treated as spam, so `onSpam` is not called.
+				if (error instanceof BodyTooLargeError) {
+					return new Response("Payload Too Large", { status: 413 });
+				}
 				// If the error is a SpamError, we can handle it here and return a
 				// custom response if provided.
 				// Otherwise, we throw the error to be handled by the next middleware

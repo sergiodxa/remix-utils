@@ -22,6 +22,7 @@
  * 	validFromFieldName: "from__confirm", // null to disable it
  * 	encryptionSeed: undefined, // Ideally it should be unique even between processes
  * 	strict: false, // true to throw SpamError when honeypot fields are missing
+ * 	maxBodySize: 1024 * 1024, // used by the honeypot middleware when reading form bodies
  * });
  * ```
  *
@@ -99,6 +100,9 @@
  * @module Server/Honeypot
  */
 import { decrypt, encrypt, randomString } from "../common/crypto.js";
+import { DEFAULT_MAX_BODY_SIZE } from "./read-form-data.js";
+
+export { DEFAULT_MAX_BODY_SIZE };
 
 export interface HoneypotInputProps {
 	/**
@@ -141,6 +145,15 @@ export interface HoneypotConfig {
 	 * field nor the valid-from field is present.
 	 */
 	strict?: boolean;
+	/**
+	 * The maximum number of bytes the honeypot middleware reads from a form
+	 * request body before it rejects the request with 413 Payload Too Large.
+	 * Defaults to 1 MiB.
+	 *
+	 * `Honeypot#check` itself receives already-parsed `FormData`, so this limit
+	 * applies when the middleware reads the request body.
+	 */
+	maxBodySize?: number;
 }
 
 /**

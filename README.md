@@ -375,6 +375,8 @@ export const csrf = new CSRF({
 	formDataKey: "csrf",
 	// an optional secret used to sign the token, recommended for extra safety
 	secret: "s3cr3t",
+	// maximum form body size read during validate(), defaults to 1 MiB
+	maxBodySize: 1024 * 1024,
 });
 ```
 
@@ -486,7 +488,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 ```
 
-If you need to parse the body as FormData yourself (e.g. to support file uploads) you can also call `CSRF#validate` with the FormData and Headers objects.
+When `CSRF#validate` receives a `Request`, it reads at most `maxBodySize` bytes (1 MiB by default) before parsing the form. Larger bodies throw a `CSRFError` with code `body_too_large`. If you need to parse the body as FormData yourself (e.g. to support file uploads) you can also call `CSRF#validate` with the FormData and Headers objects.
 
 ```ts
 let formData = await parseMultiPartFormData(request);
@@ -509,6 +511,7 @@ The list of possible error messages are:
 - `tampered_token_in_cookie`: The CSRF token doesn't match the signature.
 - `missing_token_in_body`: The request is missing the CSRF token in the body (FormData).
 - `mismatched_token`: The CSRF token in the cookie and the body don't match.
+- `body_too_large`: The request body is larger than the configured maximum size.
 
 You can use `error.code` to check one of the error codes above, and `error.message` to get a human friendly description.
 
@@ -1933,6 +1936,7 @@ export const honeypot = new Honeypot({
 	validFromFieldName: "from__confirm", // null to disable it
 	encryptionSeed: undefined, // Ideally it should be unique even between processes
 	strict: false, // true to throw SpamError when honeypot fields are missing
+	maxBodySize: 1024 * 1024, // used by the honeypot middleware when reading form bodies
 });
 ```
 
@@ -2933,6 +2937,7 @@ export const [honeypotMiddleware, getHoneypotInputProps] = createHoneypotMiddlew
 	validFromFieldName: "from__confirm", // Optional timestamp field for validation
 	encryptionSeed: undefined, // Unique seed for encryption (recommended for extra security)
 	strict: false, // true to throw SpamError when honeypot fields are missing
+	maxBodySize: 1024 * 1024, // reject form bodies larger than 1 MiB with 413
 
 	onSpam(error) {
 		// Handle SpamError here and return a Response
@@ -2993,7 +2998,7 @@ function PublicForm() {
 }
 ```
 
-For requests with a body (e.g., POST, PUT, DELETE) and a content type of `application/x-www-form-urlencoded` or `multipart/form-data`, the middleware validates the honeypot fields. If the request passes the honeypot check, it proceeds to the action handler. If the honeypot check fails, the `onSpam` handler is invoked, allowing you to handle spam requests appropriately.
+For requests with a body (e.g., POST, PUT, DELETE) and a content type of `application/x-www-form-urlencoded` or `multipart/form-data`, the middleware validates the honeypot fields. If the request passes the honeypot check, it proceeds to the action handler. If the honeypot check fails, the `onSpam` handler is invoked, allowing you to handle spam requests appropriately. Form bodies larger than `maxBodySize` (1 MiB by default) are rejected with a 413 Payload Too Large response.
 
 In your action handlers, you can process the form data as usual, without worrying about spam checks—they are already handled by the middleware:
 
@@ -3326,7 +3331,7 @@ function MyForm() {
 }
 ```
 
-The middleware automatically validates the token on non-safe requests (POST, PUT, DELETE, PATCH) and rejects requests with invalid or missing tokens with a 403 Forbidden response.
+The middleware automatically validates the token on non-safe requests (POST, PUT, DELETE, PATCH) and rejects requests with invalid or missing tokens with a 403 Forbidden response. Form bodies larger than `maxBodySize` (1 MiB by default) are rejected with a 413 Payload Too Large response.
 
 ##### Configuration Options
 
@@ -3339,6 +3344,8 @@ let [csrfTokenMiddleware, getCsrfToken] = createCsrfTokenMiddleware({
 	formDataKey: "csrf",
 	// A secret to sign the token for extra security
 	secret: process.env.CSRF_SECRET,
+	// Maximum form body size read during validation, defaults to 1 MiB
+	maxBodySize: 1024 * 1024,
 	// Custom handler for invalid tokens
 	onInvalidToken(error, request, context) {
 		return new Response("Invalid CSRF token", { status: 403 });
