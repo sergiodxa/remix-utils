@@ -30,6 +30,8 @@
  * 	formDataKey: "csrf",
  * 	// an optional secret used to sign the token, recommended for extra safety
  * 	secret: "s3cr3t",
+ * 	// maximum form body size read during validate(), defaults to 1 MiB
+ * 	maxBodySize: 1024 * 1024,
  * });
  * ```
  *
@@ -141,7 +143,7 @@
  * }
  * ```
  *
- * If you need to parse the body as FormData yourself (e.g. to support file uploads) you can also call `CSRF#validate` with the FormData and Headers objects.
+ * When `CSRF#validate` receives a `Request`, it reads at most `maxBodySize` bytes (1 MiB by default) before parsing the form. Larger bodies throw a `CSRFError` with code `body_too_large`. If you need to parse the body as FormData yourself (e.g. to support file uploads) you can also call `CSRF#validate` with the FormData and Headers objects.
  *
  * ```ts
  * let formData = await parseMultiPartFormData(request);
@@ -164,6 +166,7 @@
  * - `tampered_token_in_cookie`: The CSRF token doesn't match the signature.
  * - `missing_token_in_body`: The request is missing the CSRF token in the body (FormData).
  * - `mismatched_token`: The CSRF token in the cookie and the body don't match.
+ * - `body_too_large`: The request body is larger than the configured maximum size.
  *
  * You can use `error.code` to check one of the error codes above, and `error.message` to get a human friendly description.
  *
@@ -178,13 +181,17 @@ import { isFailure, unwrap } from "@sdxc/result";
 import type { Cookie } from "react-router";
 import { randomString } from "../common/crypto.js";
 import { getHeaders } from "./get-headers.js";
+import { BodyTooLargeError, DEFAULT_MAX_BODY_SIZE, readFormData } from "./read-form-data.js";
 
 export type CSRFErrorCode =
 	| "missing_token_in_cookie"
 	| "invalid_token_in_cookie"
 	| "tampered_token_in_cookie"
 	| "missing_token_in_body"
-	| "mismatched_token";
+	| "mismatched_token"
+	| "body_too_large";
+
+export { DEFAULT_MAX_BODY_SIZE };
 
 export class CSRFError extends Error {
 	code: CSRFErrorCode;
@@ -208,17 +215,30 @@ interface CSRFOptions {
 	 * A secret to use for signing the CSRF token.
 	 */
 	secret?: string;
+	/**
+	 * The maximum number of bytes read from a form request body before
+	 * validation fails with a `body_too_large` error. Defaults to 1 MiB.
+	 *
+	 * This limit applies when `validate` reads a `Request`. Passing an already
+	 * parsed `FormData` object skips the body-size check.
+	 */
+	maxBodySize?: number;
 }
 
 export class CSRF {
 	private cookie: Cookie;
 	private formDataKey = "csrf";
 	private secret?: string;
+	private maxBodySize: number;
 
 	constructor(options: CSRFOptions) {
 		this.cookie = options.cookie;
 		this.formDataKey = options.formDataKey ?? "csrf";
 		this.secret = options.secret;
+		this.maxBodySize = options.maxBodySize ?? DEFAULT_MAX_BODY_SIZE;
+		if (!Number.isFinite(this.maxBodySize) || this.maxBodySize < 0) {
+			throw new RangeError("maxBodySize must be a finite number greater than or equal to 0.");
+		}
 	}
 
 	/**
@@ -332,7 +352,14 @@ export class CSRF {
 
 	private async readBody(data: FormData | Request) {
 		if (data instanceof FormData) return data;
-		return await data.clone().formData();
+		try {
+			return await readFormData(data.clone(), { maxBodySize: this.maxBodySize });
+		} catch (error) {
+			if (error instanceof BodyTooLargeError) {
+				throw new CSRFError("body_too_large", "Request body is too large.");
+			}
+			throw error;
+		}
 	}
 
 	private parseCookie(data: FormData | Request, headers?: Headers) {

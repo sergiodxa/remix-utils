@@ -30,6 +30,8 @@
  * 	formDataKey: "csrf",
  * 	// an optional secret used to sign the token, recommended for extra safety
  * 	secret: "s3cr3t",
+ * 	// maximum form body size read during validate(), defaults to 1 MiB
+ * 	maxBodySize: 1024 * 1024,
  * });
  * ```
  *
@@ -141,7 +143,7 @@
  * }
  * ```
  *
- * If you need to parse the body as FormData yourself (e.g. to support file uploads) you can also call `CSRF#validate` with the FormData and Headers objects.
+ * When `CSRF#validate` receives a `Request`, it reads at most `maxBodySize` bytes (1 MiB by default) before parsing the form. Larger bodies throw a `CSRFError` with code `body_too_large`. If you need to parse the body as FormData yourself (e.g. to support file uploads) you can also call `CSRF#validate` with the FormData and Headers objects.
  *
  * ```ts
  * let formData = await parseMultiPartFormData(request);
@@ -164,6 +166,7 @@
  * - `tampered_token_in_cookie`: The CSRF token doesn't match the signature.
  * - `missing_token_in_body`: The request is missing the CSRF token in the body (FormData).
  * - `mismatched_token`: The CSRF token in the cookie and the body don't match.
+ * - `body_too_large`: The request body is larger than the configured maximum size.
  *
  * You can use `error.code` to check one of the error codes above, and `error.message` to get a human friendly description.
  *

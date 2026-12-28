@@ -27,11 +27,11 @@ describe(promiseHash, () => {
 
 describe(timeout, () => {
 	test("resolves if the promise resolves before the timeout", async () => {
-		expect(timeout(Promise.resolve(1), { ms: 1000 })).resolves.toBe(1);
+		await expect(timeout(Promise.resolve(1), { ms: 1000 })).resolves.toBe(1);
 	});
 
 	test("rejects if the promise rejects before the timeout", async () => {
-		expect(timeout(Promise.reject(1), { ms: 1000 })).rejects.toBe(1);
+		await expect(timeout(Promise.reject(1), { ms: 1000 })).rejects.toBe(1);
 	});
 
 	test("rejects if the timeout resolves first", async () => {
@@ -41,7 +41,7 @@ describe(timeout, () => {
 			timer = setTimeout(resolve, 1000);
 		});
 
-		expect(timeout(promise, { ms: 1 })).rejects.toThrow("Timed out after 1ms");
+		await expect(timeout(promise, { ms: 1 })).rejects.toThrow("Timed out after 1ms");
 
 		if (timer) clearTimeout(timer);
 	});
@@ -54,7 +54,7 @@ describe(timeout, () => {
 			timer = setTimeout(resolve, 1000);
 		});
 
-		expect(timeout(promise, { ms: 10, controller })).rejects.toThrow("Timed out after 10ms");
+		await expect(timeout(promise, { ms: 10, controller })).rejects.toThrow("Timed out after 10ms");
 
 		if (timer) clearTimeout(timer);
 

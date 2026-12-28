@@ -8,6 +8,12 @@ function invariant(condition: any, message: string): asserts condition {
 }
 
 describe(Honeypot, () => {
+	test("throws RangeError for an invalid maxBodySize", () => {
+		expect(() => new Honeypot({ maxBodySize: -1 })).toThrow(RangeError);
+		expect(() => new Honeypot({ maxBodySize: Number.NaN })).toThrow(RangeError);
+		expect(() => new Honeypot({ maxBodySize: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+	});
+
 	test("generates input props", () => {
 		let props = new Honeypot().getInputProps();
 		expect(props).resolves.toEqual({

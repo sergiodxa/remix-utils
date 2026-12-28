@@ -22,6 +22,7 @@
  * 	validFromFieldName: "from__confirm", // null to disable it
  * 	encryptionSeed: undefined, // Ideally it should be unique even between processes
  * 	strict: false, // true to throw SpamError when honeypot fields are missing
+ * 	maxBodySize: 1024 * 1024, // used by the honeypot middleware when reading form bodies
  * });
  * ```
  *

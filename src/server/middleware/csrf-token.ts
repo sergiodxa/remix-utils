@@ -70,7 +70,7 @@
  * }
  * ```
  *
- * The middleware automatically validates the token on non-safe requests (POST, PUT, DELETE, PATCH) and rejects requests with invalid or missing tokens with a 403 Forbidden response.
+ * The middleware automatically validates the token on non-safe requests (POST, PUT, DELETE, PATCH) and rejects requests with invalid or missing tokens with a 403 Forbidden response. Form bodies larger than `maxBodySize` (1 MiB by default) are rejected with a 413 Payload Too Large response.
  *
  * ##### Configuration Options
  *
@@ -83,6 +83,8 @@
  * 	formDataKey: "csrf",
  * 	// A secret to sign the token for extra security
  * 	secret: process.env.CSRF_SECRET,
+ * 	// Maximum form body size read during validation, defaults to 1 MiB
+ * 	maxBodySize: 1024 * 1024,
  * 	// Custom handler for invalid tokens
  * 	onInvalidToken(error, request, context) {
  * 		return new Response("Invalid CSRF token", { status: 403 });
@@ -153,6 +155,7 @@ export function createCsrfTokenMiddleware(
 		cookie: options.cookie,
 		formDataKey: options.formDataKey,
 		secret: options.secret,
+		maxBodySize: options.maxBodySize,
 	});
 
 	let safeMethods = new Set(options.safeMethods ?? ["GET", "HEAD", "OPTIONS"]);
@@ -190,6 +193,9 @@ export function createCsrfTokenMiddleware(
 				await csrf.validate(request);
 			} catch (error) {
 				if (error instanceof CSRFError) {
+					if (error.code === "body_too_large") {
+						return new Response("Payload Too Large", { status: 413 });
+					}
 					if (options.onInvalidToken) {
 						return options.onInvalidToken(error, request, context);
 					}
@@ -346,6 +352,13 @@ export namespace createCsrfTokenMiddleware {
 		 * When provided, tokens are signed and validated against tampering.
 		 */
 		secret?: string;
+
+		/**
+		 * The maximum number of bytes read from a form request body before it is
+		 * rejected with a 413 response.
+		 * @default 1048576
+		 */
+		maxBodySize?: number;
 
 		/**
 		 * HTTP methods that bypass CSRF validation. These methods are considered
